@@ -8,6 +8,8 @@ import os
 import json
 import re
 import socket
+import threading
+from contextlib import contextmanager
 import subprocess
 import urllib.error
 import urllib.parse
@@ -22,8 +24,28 @@ class APIError(Exception):
         self.status = status
 
 
+_IO_CONTEXT = threading.local()
+
+
+@contextmanager
+def cancellable_io(check):
+    previous = getattr(_IO_CONTEXT, 'check', None)
+    _IO_CONTEXT.check = check
+    try:
+        yield
+    finally:
+        _IO_CONTEXT.check = previous
+
+
+def check_io():
+    check = getattr(_IO_CONTEXT, 'check', None)
+    if check:
+        check()
+
+
 def local_get(port: int, path: str, *, method='GET', body: dict | None = None,
               headers: dict | None = None, timeout=3.0) -> Any:
+    check_io()
     if not (1 <= int(port) <= 65535):
         raise APIError('Port invalide.')
     url = f'http://127.0.0.1:{int(port)}{path}'
@@ -346,6 +368,7 @@ def discover_anytwo_port(preferred: int | None = None) -> int | None:
 def local_binary(port, path, *, method='GET', data=None, content_type=None,
                  headers=None, max_bytes=100 * 1024 * 1024, timeout=45):
     """Bounded binary transfer, loopback only, and no environment proxies."""
+    check_io()
     req_headers = {'User-Agent': f'Any2Any/{VERSION}', **(headers or {})}
     if content_type:
         req_headers['Content-Type'] = content_type

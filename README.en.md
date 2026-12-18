@@ -14,6 +14,7 @@
 ## Features
 
 - **Anytype selection**: spaces, collections, types and objects, with optional linked objects.
+- **Anytype stop and resume**: persistent mappings across imports, completion of links across selections and protection of detected manual edits, without a fixed object-count ceiling.
 - **Notion selection**: a tree with three selectable levels; selected branches include their deeper descendants. Linked objects outside the tree are optional.
 - **Notion views and properties**: compatible inline and collection views, filters, sorts, grouping, gallery settings, two-way relations and rollups.
 - **Anytype widgets**: shortcuts to imported pages and collections are added to Overview in source order, using Link or Views.
@@ -70,7 +71,7 @@ The applications have different data models. Notion formulas become static resul
 
 Some Anytype features are not yet available in Anytwo or work differently, preventing an identical migration. This affects colours (text, background, blocks, cells, callouts), types, local and global properties, file or image properties, bookmarks, discussions, mini-apps, and the Graph and Calendar collection layouts. Alignment within blocks and table cells, and advanced layouts with views inside callouts or columns, may not be preserved. File/image properties are replaced by their content at the start of the page when file retrieval is enabled. Global inline views are limited to a single Anytwo collection. They cannot stay inside block columns. Some dynamic filters and relation restrictions cannot be transferred. The importer skips built-in Anytype widgets, and Notion's public API does not expose its sidebar configuration. Anytype templates become native Anytwo templates with their properties, content and an unambiguous collection default. Anytype tables of contents use the native dynamic block on compatible Anytwo versions; nested tables of contents and Notion tables of contents remain static links. Compatible filters preserve AND/OR groups, single-select conditions and empty-value conditions. Relative dates and other advanced conditions are reported when they cannot be translated exactly. Underlining and some view layouts depend on the Anytwo version.
 
-Simple imports create new copies on every run, so restarting may create duplicates. Interrupted Notion reads can be reused in memory for 30 minutes; this does not automatically resume writes or synchronize data. There is no global rollback.
+Anytype imports can be stopped and relaunched into the same space: local persistent identities reuse previously created objects, resume incomplete items and complete links across imports. There is no fixed 500-object ceiling. Detected manual changes are preserved and reported. This applies to imports recorded in the persistent journal; older copies are not matched by name alone. Interrupted Notion reads remain reusable in memory for 30 minutes, without persistent write resumption. There is no global rollback.
 
 ## About the project
 

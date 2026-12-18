@@ -19,6 +19,8 @@ bilan-import-*.json
 config.local.json
 secrets.json
 *.api-key
+imports.sqlite3*
+imports.lock
 
 # Archives de distribution et travail local non publié
 dist/

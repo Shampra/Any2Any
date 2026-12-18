@@ -46,8 +46,20 @@ Chats and discussions are excluded from ordinary imports. The chat archive optio
 
 Some features are absent from Anytwo or have a different model. This concerns text, background, block, cell and callout colours, types, local/global property scope, file/image properties, enriched bookmarks, discussions, mini-apps and the Graph/Calendar layouts. Alignment and some block compositions are not preserved. Relative dates, custom sorts, out-of-scope relation restrictions and other non-transferable conditions are reported.
 
-A simple import creates new copies on every run. It provides no synchronisation and no global undo. The current limit is 500 objects, templates included, and 100 MiB per file. Simulation examines the scope without writing into Anytwo.
+Anytype imports no longer have a fixed 500-object ceiling. “Stop and resume later” requests a server-side stop between operations; an already submitted request completes before its result is checkpointed. Relaunching into the same space reuses known identities even after the application restarts. The 100 MiB per-file limit remains. Simulation is read-only. Resumption is neither continuous synchronization nor global undo.
 
 The JSON report contains the source/target mappings, the views, the archived settings, the file transfers, the adaptations and the errors. It may contain source content. It is saved in the active profile.
 
 The [fidelity details](IMPORT-FIDELITE.en.md) specify the conversions and limits. The [bilingual changelog](../CHANGELOG.md) describes the published and upcoming changes.
+
+## Anytype resume journal
+
+The active profile contains `imports.sqlite3` and its `imports.lock` lock. The journal stores created spaces, objects, collections, identified properties, view hosts and reusable files. Identities are separated by source space, Anytwo account and destination space. Destination IDs are verified before reuse. Creations and their returned IDs are recorded durably; two processes cannot use the same journal concurrently.
+
+Successful document reads before a stop are retained to resume the same selection. After completion without errors, a new import reads the source again. Keep the source stable while resuming an interrupted import. Completed unchanged objects are reused; incomplete items and previously unresolved links are retried when their targets become available. Incompatible view definitions remain reported as before: they are not replaced with static result lists.
+
+Before rewriting a known page, the importer compares its content and properties with the recorded state. Detected manual changes prevent that rewrite and appear in the report. Modified collection views are also preserved. This does not automatically merge concurrent edits.
+
+The creation API has no documented idempotency key. If a creation response is lost, the importer retains an uncertain intent and refuses to blindly create another copy. This case requires destination verification. Imports predating this journal are not associated automatically, and deleting the journal loses the identities.
+
+The journal contains source and destination content snapshots, but no connection tokens. It remains private and outside distributed archives. Back up the profile while the application is closed to include any SQLite sidecar files. Notion resumption remains separate and is not extended by this change.

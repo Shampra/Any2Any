@@ -76,8 +76,11 @@ if(t('Any2Any · Importer','en')!=='Any2Any · Import') process.exit(5);
             'Lecture des blocs et propriétés…': 'Reading blocks and properties…',
             'Analyse terminée.': 'Analysis complete.',
             'Sélection : 42 page(s) repérée(s)…': 'Selection: 42 page(s) found…',
+            'Lecture Anytype : 25 objet(s), 10 en attente…': 'Reading Anytype: 25 object(s), 10 queued…',
+            'Arrêter et reprendre plus tard': 'Stop and resume later',
+            'Réutilisé : Notes': 'Reused: Notes',
         }
-        script = """const fs=require('fs'),vm=require('vm');
+        script = r"""const fs=require('fs'),vm=require('vm');
 const sandbox={navigator:{language:'fr-FR'},localStorage:{getItem:()=>null,setItem:()=>{}}};
 vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),sandbox);
 const cases=JSON.parse(process.argv[2]);
@@ -92,12 +95,12 @@ for(const [source,expected] of Object.entries(cases)){
         js = ROOT / 'app' / 'static' / 'i18n.js'
         html = (ROOT / 'app' / 'static' / 'index.html').read_text(encoding='utf-8')
         # Markup is the reference: no visible French label may lack a dictionary entry.
-        script = """const fs=require('fs'),vm=require('vm');
+        script = r"""const fs=require('fs'),vm=require('vm');
 const sandbox={navigator:{language:'fr-FR'},localStorage:{getItem:()=>null,setItem:()=>{}}};
 vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),sandbox);
 const html=fs.readFileSync(process.argv[2],'utf8');
 const t=sandbox.Any2AnyI18n.t;
-const skip=new Set(['Any2Any','Anytype','Notion','Anytwo','FR','EN','DE','A','JSON','API','ID','NOTION → ANYTWO','SIMULATION']);
+const skip=new Set(['Any2Any','Anytype','Notion','Anytwo','FR','EN','DE','A','JSON','API','ID','NOTION → ANYTWO','SIMULATION','Alt+Tab']);
 const missing=new Set();
 const body=html.replace(/<script[\s\S]*?<\/script>/g,'').replace(/<style[\s\S]*?<\/style>/g,'');
 for(const m of body.matchAll(/>([^<>]+)</g)){
@@ -114,8 +117,10 @@ for(const m of html.matchAll(/(?:placeholder|title|aria-label)="([^"]+)"/g)){
 }
 if(missing.size){console.error(JSON.stringify([...missing]));process.exit(3);}
 """
-        subprocess.run(['node', '-e', script, str(js), str(ROOT / 'app' / 'static' / 'index.html')],
-                       check=True, capture_output=True, text=True)
+        for name in ('index.html', 'pair.html'):
+            with self.subTest(page=name):
+                subprocess.run(['node', '-e', script, str(js), str(ROOT / 'app' / 'static' / name)],
+                               check=True, capture_output=True, text=True)
 
 
 if __name__ == '__main__':

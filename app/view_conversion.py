@@ -155,7 +155,7 @@ class ViewConverter:
                 elif fmt not in ('number', 'date'):
                     raise UnsupportedView('Valeur vide non transposable pour ce format : '+str(fmt))
                 part = {'$or' if condition == 'empty' else '$nor': empty}
-                if not path.startswith('any.'):
+                if '.' in path and not path.startswith('any.'):
                     part = {'$and': [{'any.collections': path.split('.')[0]}, part]}
                 variants.append(part)
                 continue
@@ -184,7 +184,7 @@ class ViewConverter:
             part = {path: rule}
             # Scope each property-owner variant so missing fields in other
             # collections cannot satisfy negation predicates.
-            if not path.startswith('any.'):
+            if '.' in path and not path.startswith('any.'):
                 part = {'$and': [{'any.collections': path.split('.')[0]}, part]}
             variants.append(part)
         return combine('$or', variants)

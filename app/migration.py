@@ -20,6 +20,7 @@ from view_conversion import (choice_options, enrich_descriptor, ViewConverter,
 from source_views import SourceViews, source_value, MISSING, is_recent_widget_document, is_recent_widget_block, RECENT_WIDGET_TARGETS
 from inline_views import instance_id, inline_markdown, inline_records, property_names
 from anytype_templates import Templates, is_template
+from anytype_resume import ResumeSupport, fingerprint
 import html
 import json
 import mimetypes
@@ -37,7 +38,6 @@ from chat_archives import histories as chat_histories, markdown as chat_markdown
 from page_text import page_text, notice, activate, language
 from logic import identify_links, INTRINSIC_PROPERTIES, is_conversation, INLINE_MENTION_RE
 
-MAX_OBJECTS = 500
 SYSTEM = {x.replace('-', '_').replace(' ', '_').casefold() for x in INTRINSIC_PROPERTIES}
 SYSTEM |= {'creation_date', 'last_modified_date', 'created_date', 'last_modified_by', 'created_by', 'last_opened_date', 'added_date', 'last_edited_by', 'last_edited_time'}
 SYSTEM |= {'id', 'type', 'object_type', 'layout', 'icon', 'cover', 'description', 'name',
@@ -371,23 +371,26 @@ def select_scope(inv, plan):
     return list(unique.values()), reasons, selected_cols
 
 
-def discover_documents(source, sid, inv, selected, reasons, follow, view_sources=None):
+def discover_documents(source, sid, inv, selected, reasons, follow, view_sources=None, check=lambda:None, progress=lambda message:None):
     view_sources=view_sources or SourceViews(source,sid,inv)
     indexed = {item['id']:item for item in inv['all'] if not is_conversation(item)}
     # Also reference collection entities by name; they are not imported as pages.
     all_ids = {item['id'] for item in inv['all']}
     queue = deque(selected)
+    queued = {item['id'] for item in selected}
     docs = {}; entries = {}; problems = []
     ignored = set(RECENT_WIDGET_TARGETS)
     while queue:
+        check()
         obj = queue.popleft()
+        queued.discard(obj['id'])
         if is_conversation(obj):
             continue
         oid = obj['id']
         if oid in entries or oid in ignored: continue
-        if len(entries) >= MAX_OBJECTS:
-            raise APIError(f'Limite de sécurité : plus de {MAX_OBJECTS} objets dans le périmètre. Aucune écriture effectuée.')
         entries[oid] = obj
+        if len(entries) == 1 or len(entries) % 25 == 0:
+            progress(f'Lecture Anytype : {len(entries)} objet(s), {len(queue)} en attente…')
         try:
             doc = view_sources.document(oid)
             if not isinstance(doc, dict): raise APIError('Réponse objet non JSON.')
@@ -415,21 +418,21 @@ def discover_documents(source, sid, inv, selected, reasons, follow, view_sources
                 if follow:
                     for ref in view_sources.matching(doc,block):
                         if ref in view_sources.items:indexed.setdefault(ref,view_sources.items[ref])
-                        if ref in indexed and ref not in entries and not any(x['id']==ref for x in queue):
+                        if ref in indexed and ref not in entries and ref not in queued:
                             reasons.setdefault(ref,[]).append(f'Document de la vue intégrée de « {obj["name"]} »')
-                            queue.append(indexed[ref])
+                            queue.append(indexed[ref]); queued.add(ref)
             except (APIError,UnsupportedView,ValueError,TypeError,KeyError) as exc:
                 problems.append((oid,'Documents de vue intégrée non résolus : '+str(exc)))
         links = identify_links(doc, all_ids, oid)-structural
         for ref in sorted(links):
-            if ref in ignored or ref in entries or any(x['id']==ref for x in queue): continue
+            if ref in ignored or ref in entries or ref in queued: continue
             if ref not in indexed:
                 problems.append((oid, f'Référence vers une collection / un objet non migrable : {ref}'))
             elif is_conversation(indexed[ref]):
                 problems.append((oid, 'Lien vers un chat / une discussion non importé'))
             elif follow:
                 reasons.setdefault(ref, []).append(f'Lié à « {obj["name"]} »')
-                queue.append(indexed[ref])
+                queue.append(indexed[ref]); queued.add(ref)
     return entries, docs, problems
 
 
@@ -867,7 +870,7 @@ def hydrate_bookmark_blocks(doc, source, sid, names, cache=None):
     return doc
 
 
-def write_markdown_with_embeds(target, sid, oid, markdown, native_embeds, issues):
+def write_markdown_with_embeds(target, sid, oid, markdown, native_embeds, issues, *, writer=None):
     """Resolve legacy markers to native envelopes; never emit iframe source."""
     for index,embed in enumerate(native_embeds):
         replacement=youtube_markdown(embed.get('url',''),str(index),page_text('label.youtube'))
@@ -875,7 +878,7 @@ def write_markdown_with_embeds(target, sid, oid, markdown, native_embeds, issues
             replacement=titled_link(page_text('label.embed'),embed.get('url',''))
             issues.add('Intégration non reconnue : lien externe de remplacement')
         markdown=markdown.replace(f'ANYTWO_NATIVE_EMBED_{index:04d}_PLACEHOLDER',replacement)
-    return set_markdown(target,sid,oid,markdown)
+    return (writer or set_markdown)(target,sid,oid,markdown)
 
 
 def source_format(name, value, metadata):
@@ -963,8 +966,8 @@ def declared_column_shape(spec):
     return 'string', {'type':'longtext'}
 
 
-class Engine:
-    def __init__(self, source, target, inventory, plan):
+class Engine(ResumeSupport):
+    def __init__(self, source, target, inventory, plan, *, journal=None, check=lambda:None, progress=lambda message:None):
         self.source=source; self.target=target; self.inv=inventory; self.plan=plan
         self.sid = plan['source_space']['id']
         self.dest_sid = None
@@ -989,6 +992,7 @@ class Engine:
         self.templates = Templates(self)
         self.type_defs={}; self.collection_reports=[]; self.results={}; self.report={'status':'running','objects':[],'errors':[], 'warnings':{},'created':{}}
         self.names={obj['id']:obj['name'] for obj in inventory['all']}
+        self.init_resume(journal, check, progress)
 
     def finish_report(self, status=None, error=None):
         counters=Counter(r['status'] for r in self.results.values())
@@ -999,6 +1003,7 @@ class Engine:
         if error:
             self.report['errors'].append(str(error))
         self.report['status']=status or ('done' if not counters['error'] and not counters['partial'] and not self.widget_warnings and not self.templates.warnings else 'partial')
+        self.report.update(source='anytype',source_space=self.sid,target_space=self.dest_sid)
         self.report['objects']=[{'name':r['name'],'source_id':oid,'target_id':r['target_id'],
                                  'status':r['status'],'reason':r['reason'],
                                  'issues':sorted(r['issues']),'errors':r['errors']}
@@ -1012,9 +1017,17 @@ class Engine:
                                'total':len(self.results)}
         return self.report
 
-    def emit(self, event, **data): return {'event':event, **data}
+    def emit(self, event, **data):
+        self.check()
+        return {'event':event, **data}
 
     def warn(self, oid, message): self.results[oid]['issues'].add(message)
+
+    def write_property(self, *args):
+        return self.resume_write_property(set_column_value, *args)
+
+    def write_body(self, *args):
+        return self.resume_write_body(set_markdown, *args)
 
     def remove_import_artifacts(self, documents, vocabulary):
         """Drop Anytwo columns that only mirror Anytype import bookkeeping.
@@ -1101,12 +1114,17 @@ class Engine:
             return []
 
     def col(self, key, name, existing=None):
-        if key in self.col_cache: return self.col_cache[key]
+        if key in self.col_cache:
+            if existing and existing!=self.col_cache[key]:
+                raise APIError('Correspondance de collection différente de la reprise enregistrée : choisissez la destination précédente ou un autre espace.')
+            return self.col_cache[key]
         if existing:
             cid=existing
             self.existing_collections.add(cid)
+            if self.journal:
+                self.journal.put('create:collections', key, {'state':'done','value':cid})
         else:
-            cid=create_collection(self.target,self.dest_sid,name,slug(name,key))
+            cid=self.create_once('collections', key, lambda:create_collection(self.target,self.dest_sid,name,slug(name,key)))
             self.report['created'].setdefault('collections',[]).append(name)
             self.report['created'].setdefault('collection_details',[]).append({'id':cid,'name':name})
         self.col_cache[key]=cid
@@ -1130,6 +1148,7 @@ class Engine:
                 self.collection_documents.setdefault(ref, host)
                 name = (host.get('properties') or {}).get('name') or self.names.get(ref) or 'Collection Anytype'
                 self.mapping[ref] = self.col('collection:'+ref, name)
+                if self.journal:self.journal.put('references', ref, self.mapping[ref])
                 self.names[ref] = name
                 if not any(row.get('source_id') == ref for row in self.collection_reports):
                     self.collection_reports.append({'source_id':ref, 'name':name, 'issues':[]})
@@ -1153,18 +1172,31 @@ class Engine:
         if restrictions and fmt=='objects':
             targets=[]
             for source_type in restrictions:
-                source_key=str(source_type).removeprefix('type-').removeprefix('ot-')
-                typ=next((t for t in self.inv['types'] if source_key in (t['key'],t.get('id'),t['name'])),None)
-                target_id=self.col_cache.get('type:'+(typ['key'] if typ else source_key))
+                restricted_key=str(source_type).removeprefix('type-').removeprefix('ot-')
+                typ=next((t for t in self.inv['types'] if restricted_key in (t['key'],t.get('id'),t['name'])),None)
+                target_id=self.col_cache.get('type:'+(typ['key'] if typ else restricted_key))
                 if not target_id:break
                 targets.append(target_id)
             if len(targets)==len(restrictions):form={**form,'relation':{'targetTypes':targets}}
             else:issues.add('Restriction de types de « '+name+' » archivée : certains types cibles ne sont pas importés')
         form=enrich_descriptor({**meta, 'name':name, 'format':fmt}, form, issues)
-        key=(cid,name.casefold(),kind,form.get('type') if isinstance(form,dict) else None)
+        key=(cid,name.casefold(),kind,form.get('type') if isinstance(form,dict) else None,source_key)
         if key in self.prop_cache: return self.prop_cache[key]
         current = list_columns(self.target, self.dest_sid, cid)
+        journal=getattr(self,'journal',None)
+        identity=json.dumps([cid,source_key]) if source_key else None
+        known=getattr(self,'_column_ids',{})
+        saved_column=known.get(identity) if journal and identity else None
+        if saved_column:
+            column=next((p for p in current if p['id']==saved_column['target']),None)
+            if column is None:raise APIError('Propriété cible supprimée depuis l’import : aucune propriété de remplacement créée automatiquement')
+            if column.get('kind')!=kind or (column.get('xFormat') or form).get('type')!=form.get('type'):
+                raise APIError('Format de propriété cible modifié depuis l’import : valeur conservée sans écrasement')
+            self.prop_cache[key]=(str(column['id']),column.get('xFormat') or form)
+            return self.prop_cache[key]
         for p in current:
+            if journal and identity and any(row['owner']==cid and row['target']==p['id'] and other!=identity
+                                            for other,row in known.items()):continue
             if str(p.get('name') or '').casefold()==name.casefold() and p.get('kind')==kind and (not p.get('xFormat') or p.get('xFormat',{}).get('type')==form.get('type')):
                 existing_form=p.get('xFormat') or form
                 if existing_form.get('config',{}) != form.get('config',{}):
@@ -1174,11 +1206,18 @@ class Engine:
                     if same and option.get('color') and same.get('color')!=option['color']:
                         issues.add(f'Couleur différente pour « {option["name"]} » dans la propriété existante « {name} » : conservée')
                 self.prop_cache[key]=(str(p['id']),existing_form)
+                if journal and identity:
+                    known[identity]={'owner':cid,'source':source_key,'target':str(p['id'])}
+                    journal.put('columns',identity,known[identity])
                 return self.prop_cache[key]
         if any(str(p.get('name') or '').casefold()==name.casefold() for p in current):
             issues.add(f'Propriété « {name} » : même nom mais format différent dans la collection cible')
             name += ' (Anytype)'
-        pid = add_column(self.target,self.dest_sid,cid,name,slug(name,(cid,name,fmt)),kind,form)
+        operation=lambda:add_column(self.target,self.dest_sid,cid,name,slug(name,(cid,name,fmt,source_key)),kind,form)
+        pid=self.create_once('columns',identity,operation) if journal and identity else operation()
+        if journal and identity:
+            known[identity]={'owner':cid,'source':source_key,'target':pid}
+            journal.put('columns',identity,known[identity])
         # Track the exact source identity so cleanup can never match a label.
         if source_key:
             self.created_columns.append({'source_key':source_key,'collection_id':cid,
@@ -1290,7 +1329,7 @@ class Engine:
                                 if written is None:
                                     issues.add('Référence de relation non importée : valeur ignorée')
                                     continue
-                            set_column_value(self.target,self.dest_sid,self.mapping[oid],scope,target_binding[0].split('.',1)[1],written)
+                            self.write_property(self.target,self.dest_sid,self.mapping[oid],scope,target_binding[0].split('.',1)[1],written)
                 for source_path,_,_ in candidates:mirrored[source_path]=target_binding
                 bindings[name.casefold()]=[target_binding]
                 continue
@@ -1329,7 +1368,7 @@ class Engine:
             bindings[name.casefold()]=[(scope+'.'+pid,spec,actual)]
             for index,(oid,value) in enumerate(found):
                 converted=references[index] if fmt=='objects' else column_shape(fmt,value,issues)[2]
-                set_column_value(self.target,self.dest_sid,self.mapping[oid],scope,pid,converted)
+                self.write_property(self.target,self.dest_sid,self.mapping[oid],scope,pid,converted)
         return scope,ViewConverter(bindings,converter.mapping,converter.type_collections,converter.metadata,anytype_controls=converter.anytype_controls)
 
 
@@ -1372,6 +1411,13 @@ class Engine:
 
     def convert_views(self, doc, target_id, converter, issues, source_id):
         doc=deepcopy(doc)
+        collection_owner=source_id in self.collection_documents and self.col_cache.get('collection:'+source_id)==target_id
+        if self.journal and collection_owner:
+            previous=self.journal.get('collection-views',source_id)
+            root=self.view_hosts.get(target_id)
+            if previous is not None and (not root or self.view_state(root)!=previous):
+                issues.add('Vues de collection modifiées depuis l’import : configuration manuelle conservée')
+                return doc
         original_blocks=doc.get('blocks') or []
         blocks=[b for b in original_blocks if not isinstance(b,dict) or not is_recent_widget_block(b)]
         if doc.get('views') and not any(b.get('type')=='dataview' for b in blocks if isinstance(b,dict)):
@@ -1391,12 +1437,13 @@ class Engine:
                 table_key=instance_id(target_id,str(block.get('id') or block_index))
                 if target_id != self.col_cache.get('collection:'+source_id):
                     scope,scoped_converter=self.inline_scope(source_id,block,source_ids,converter,issues)
+                    self._extra_refs.setdefault(source_id,set()).update(source_ids)
                     records,failed=inline_records(scoped_converter,block,scope,table_key,issues,
                         native_layouts=getattr(self, 'destination_version', ()) >= (0, 3, 6))
                     view_id=self.view_hosts.get(target_id)
                     if view_id is None:
-                        root=target_write(self.target,f'/spaces/{_segment(self.dest_sid)}/objects',{
-                            'type':'dataview','initialProperties':{'dataview':{'host':target_id}}})
+                        root=self.create_once('view-hosts', target_id, lambda:target_write(self.target,f'/spaces/{_segment(self.dest_sid)}/objects',{
+                            'type':'dataview','initialProperties':{'dataview':{'host':target_id}}}))
                         view_id=root.get('objectId')
                     if not view_id:raise APIError('Objet de vues créé sans identifiant')
                     modify_records(self.target,self.dest_sid,view_id,'dataviews',[
@@ -1420,6 +1467,11 @@ class Engine:
                 issues.add('Vue non convertie : '+str(exc))
                 report['error']=str(exc)
             self.view_reports.append(report)
+        if self.journal and collection_owner and self.view_hosts.get(target_id):
+            self.journal.put('collection-views',source_id,self.view_state(self.view_hosts[target_id]))
+        if self.journal and source_id in self._saved_pages and self.view_hosts.get(target_id):
+            self._saved_pages[source_id]['expected']['views']=self.view_state(self.view_hosts[target_id])
+            self.journal.put('pages',source_id,self._saved_pages[source_id])
         doc['blocks']=blocks
         return doc
 
@@ -1427,6 +1479,19 @@ class Engine:
         # A source payload is shared across pages, while references stay space-local.
         key=(self.dest_sid,fid)
         if key in self.upload_cache:return self.upload_cache[key]
+        if self.journal:
+            saved=self.journal.get('files',fid)
+            if saved:
+                try:
+                    get_file_info(self.target,self.dest_sid,saved['target_id'])
+                    uri=ImportedFile(f'any://f/{self.dest_sid}/{saved["target_id"]}',saved['name'],
+                                     saved['mime'],saved.get('width'),saved.get('height'))
+                    self.upload_cache[key]=uri
+                    return uri
+                except APIError as exc:
+                    if exc.status not in (404,410):raise
+                    self.journal.forget('files',fid)
+                    self.journal.forget('create:files',fid)
         original_name=safe_filename(name)
         inventory_name=safe_filename(self.names.get(fid,''))
         extra_mime=''
@@ -1456,9 +1521,12 @@ class Engine:
         new=library.find(original_name,content)
         reused=new is not None
         if new is None:
-            new=attach_file(self.target,self.dest_sid,self.mapping[oid],original_name,content,actual_mime)
+            new=self.create_once('files', fid, lambda:attach_file(self.target,self.dest_sid,self.mapping[oid],original_name,content,actual_mime))
             library.register(original_name,content,new)
         width,height=self.source_file_dimensions.get(fid,(None,None))
+        if self.journal:
+            self.journal.put('files',fid,{'target_id':new,'name':original_name,'mime':actual_mime,'width':width,'height':height})
+            self.journal.put('create:files',fid,{'state':'done','value':new})
         uri=ImportedFile(f'any://f/{self.dest_sid}/{new}',original_name,actual_mime,width,height)
         self.upload_cache[key]=uri
         self.report.setdefault('file_transfers',[]).append({'source_id':fid,'target_id':new,
@@ -1524,11 +1592,9 @@ class Engine:
         if plan.get('mode') not in ('simple', None):
             raise APIError('Le mode synchronisation nécessite une gestion des mises à jour : il n’est pas activé dans cette version. Choisissez « Import simple ».')
         roots, reasons, selected_cols = select_scope(inv,plan)
-        entries, docs, read_errors = discover_documents(self.source,self.sid,inv,roots,reasons,bool(plan.get('follow_links')) and plan['selection']['kind']!='space',self.source_views)
+        entries, docs, read_errors = discover_documents(self.source,self.sid,inv,roots,reasons,bool(plan.get('follow_links')) and plan['selection']['kind']!='space',self.source_views, self.check, self.progress)
         if not docs and entries: raise APIError('Aucun document source lisible. Aucune écriture effectuée.')
         self.templates.discover(entries, docs, reasons, selected_cols)
-        if len(entries) > MAX_OBJECTS:
-            raise APIError(f'Plus de {MAX_OBJECTS} objets, templates inclus. Aucune écriture effectuée.')
         yield self.emit('message',message=f'Lecture de {len(docs)} objets source · {len(read_errors)} avertissement(s).')
         try: metadata = anytype_property_definitions(self.source,self.sid)
         except APIError as exc:
@@ -1561,7 +1627,9 @@ class Engine:
         archives=chat_histories(self.source,self.sid) if plan.get('archive_chats') else []
         if archives:yield self.emit('message',message=f'{len(archives)} chat(s) à importer en archives.')
         target=plan['target']
-        self.dest_sid = target['space_id'] if target['space_mode']=='existing' else create_space(self.target,target['space_name'])
+        self._metadata_hash = fingerprint(metadata)
+        self.dest_sid = self.resume_destination(target, lambda:create_space(self.target,target['space_name']))
+        self.add_pending_repairs(entries, docs, reasons)
         if target['space_mode']=='create':
             self.report['created']['space']={'id':self.dest_sid,'name':target['space_name']}
         yield self.emit('message',message=f'Espace Anytwo : {target["space_name"]} ({"existant" if target["space_mode"]=="existing" else "créé"}).')
@@ -1628,24 +1696,34 @@ class Engine:
                 icon = docs[oid].get('icon') or {}
                 emoji = str(icon.get('emoji') or '') if isinstance(icon,dict) and icon.get('format')=='emoji' else (icon if isinstance(icon,str) else '')
                 icon_warnings=[]
-                if template:
+                reused = oid in self.mapping
+                if reused:
+                    pass
+                elif template:
                     from anytwo_backend import create_template
-                    self.mapping[oid]=create_template(self.target,self.dest_sid,obj['name'],cols,emoji=emoji or None)
+                    self.mapping[oid]=self.create_once('objects', oid, lambda:create_template(self.target,self.dest_sid,obj['name'],cols,emoji=emoji or None))
                 elif emoji:
-                    self.mapping[oid]=create_object(self.target,self.dest_sid,obj['name'],cols,
-                                                    emoji=emoji,icon_warnings=icon_warnings)
+                    self.mapping[oid]=self.create_once('objects', oid, lambda:create_object(self.target,self.dest_sid,obj['name'],cols,
+                                                    emoji=emoji,icon_warnings=icon_warnings))
                     self.results[oid]['issues'].update(icon_warnings)
                 else:
-                    self.mapping[oid]=create_object(self.target,self.dest_sid,obj['name'],cols)
+                    self.mapping[oid]=self.create_once('objects', oid, lambda:create_object(self.target,self.dest_sid,obj['name'],cols))
                 self.memberships[oid]=set(cols)
                 self.results[oid]['target_id']=self.mapping[oid]
                 self.results[oid]['status']='created'
+                self.prepare_page(oid)
+                if reused:
+                    for cid in cols:
+                        add_membership(self.target,self.dest_sid,self.mapping[oid],cid)
+                if oid in self._skip:
+                    yield self.emit('message',message=f'Réutilisé : {obj["name"]}')
+                    continue
                 if isinstance(icon,dict) and icon.get('format')=='image':
                     icon_file=icon.get('file') or icon.get('object_id')
                     if icon_file:
                         try:
                             icon_uri=self.add_file(oid,str(icon_file),'icone-'+obj['name'],None)
-                            set_column_value(self.target,self.dest_sid,self.mapping[oid],'any','icon',str(icon_uri))
+                            self.write_property(self.target,self.dest_sid,self.mapping[oid],'any','icon',str(icon_uri))
                         except APIError as exc:self.warn(oid,'Icône image non transférée : '+str(exc))
                     else:self.warn(oid,'Icône image sans identifiant de fichier')
                 elif icon and not emoji:
@@ -1682,8 +1760,11 @@ class Engine:
         for oid,doc in docs.items():
             r = self.results[oid]
             if not r['target_id']: continue
+            if oid in self._skip:
+                continue
             if oid in self.collection_documents:
                 continue
+            if not self.guard_page(oid):continue
             props={} if is_bookmark(entries[oid],doc) else custom_properties(doc,metadata)
             cols=member_cols.get(oid,[])
             for name,value in props.items():
@@ -1775,7 +1856,7 @@ class Engine:
                             binding=(primary+'.'+pid, {**meta,'format':fmt}, actual_form)
                             bucket=self.property_bindings.setdefault(str(alias).casefold(),[])
                             if not any(b[0]==binding[0] for b in bucket): bucket.append(binding)
-                    set_column_value(self.target,self.dest_sid,r['target_id'],primary,pid,converted)
+                    self.write_property(self.target,self.dest_sid,r['target_id'],primary,pid,converted)
                     self.written_properties.setdefault(oid,{})[primary+'.'+pid]={
                         'kind':kind,'format':fmt,'label':label,'spec':{**meta,'format':fmt},
                         'form':deepcopy(actual_form),'value':deepcopy(converted)}
@@ -1804,10 +1885,16 @@ class Engine:
         for oid,doc in docs.items():
             r=self.results[oid]
             if not r['target_id']: continue
+            if oid in self._skip:
+                yield self.emit('object',**{**r,'issues':sorted(r['issues'])})
+                continue
             if oid in self.collection_documents:
                 r['status']='partial' if r['issues'] or r['errors'] else 'imported'
                 yield self.emit('object',name=r['name'],source_id=oid,target_id=r['target_id'],
                     status=r['status'],reason=r['reason'],issues=sorted(r['issues']),errors=r['errors'])
+                continue
+            if not self.guard_page(oid):
+                yield self.emit('object',**{**r,'issues':sorted(r['issues'])})
                 continue
             props=custom_properties(doc,metadata)
             doc=self.convert_views(doc,r['target_id'],converter,r['issues'],oid)
@@ -1896,8 +1983,11 @@ class Engine:
             if r['errors']:
                 markdown += '\n\n'+notice('notice.partial_properties')
             if markdown.strip():
+                if not self.guard_page(oid):
+                    yield self.emit('object',**{**r,'issues':sorted(r['issues'])})
+                    continue
                 try:
-                    write_markdown_with_embeds(self.target,self.dest_sid,r['target_id'],markdown,markdown_embeds,issues)
+                    write_markdown_with_embeds(self.target,self.dest_sid,r['target_id'],markdown,markdown_embeds,issues,writer=self.write_body)
                 except APIError as e:
                     # Retry a conservative representation rather than replacing
                     # the entire page by one warning and losing all its text.
@@ -1914,12 +2004,12 @@ class Engine:
                     if self.property_previews.get(oid):
                         fallback='\n\n'.join([*self.property_previews[oid],fallback])
                     try:
-                        set_markdown(self.target,self.dest_sid,r['target_id'],fallback)
+                        self.write_body(self.target,self.dest_sid,r['target_id'],fallback)
                         r['issues'].add('Rendu riche rejeté par Anytwo : version simplifiée importée')
                     except APIError as e2:
                         r['errors'].append(f'Contenu : {e}; tentative de repli : {e2}')
                         try:
-                            set_markdown(self.target,self.dest_sid,r['target_id'],notice('notice.content_failed'))
+                            self.write_body(self.target,self.dest_sid,r['target_id'],notice('notice.content_failed'))
                         except APIError:
                             r['errors'].append('Impossible d’insérer le message de remplacement dans la page.')
                 if toc_tokens:
@@ -1928,6 +2018,7 @@ class Engine:
                     except APIError as exc:
                         issues.add('Sommaire non finalisé : '+str(exc))
             r['status'] = 'partial' if r['errors'] or r['issues'] else 'imported'
+            self.checkpoint_page(oid)
             output={'name':r['name'],'source_id':oid,'target_id':r['target_id'],
                     'status':r['status'],'reason':r['reason'],
                     'issues':sorted(issues),'errors':r['errors']}
@@ -1944,16 +2035,23 @@ class Engine:
             r={'name':name,'source_id':oid,'target_id':None,'reason':['Option archive des chats de l’espace source'],
                'issues':set(history['warnings']),'errors':[],'status':'error'}
             self.results[oid]=r
+            self._source_entries[oid]={'id':oid,'name':name,'type':'chat_archive'}
+            self._source_docs[oid]=deepcopy(history)
             self.report.setdefault('chat_archives',[]).append(history)
             try:
-                self.mapping[oid]=create_object(self.target,self.dest_sid,name,[])
+                self.mapping[oid]=self.create_once('objects', oid, lambda:create_object(self.target,self.dest_sid,name,[]))
                 r['target_id']=self.mapping[oid]
+                self.prepare_page(oid)
+                if oid in self._skip:
+                    yield self.emit('object',**{**r,'issues':sorted(r['issues'])})
+                    continue
                 content=chat_markdown(history,bool(plan.get('files')),
                     lambda fid,label,mime:self.add_file(oid,fid,label,mime),r['issues'],
                     lambda text:replace_inline_links(text,self.mapping,self.dest_sid,self.names,r['issues']),
                     lambda ref:titled_link(self.names.get(ref,page_text('label.linked_object')),reference_link(ref,self.mapping,self.dest_sid,self.names)) if ref in self.mapping else None)
-                set_markdown(self.target,self.dest_sid,r['target_id'],content)
+                self.write_body(self.target,self.dest_sid,r['target_id'],content)
                 r['status']='partial' if r['issues'] else 'imported'
+                self.checkpoint_page(oid)
             except (APIError,ValueError,TypeError,KeyError) as exc:r['errors'].append(str(exc))
             yield self.emit('object',**{**r,'issues':sorted(r['issues'])})
         self.templates.defaults(entries, docs)
@@ -1971,4 +2069,7 @@ class Engine:
             yield self.emit('message', message=f'Overview Anytwo : {count} widget(s) ajouté(s), {len(widgets)-count} déjà présent(s).')
         for warning in sorted(self.widget_warnings):
             yield self.emit('message', message='! '+warning)
-        yield self.emit('summary',**self.finish_report())
+        self.save_resume_state()
+        self.finish_report()
+        self.finish_source_reads()
+        yield self.emit('summary',**self.report)

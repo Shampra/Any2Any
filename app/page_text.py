@@ -8,6 +8,11 @@ Keys are stable identifiers; each entry holds French, English and German.
 LANGUAGES = ('fr', 'en', 'de')
 
 TEXTS = {
+    'label.linked_page': ('Page liée', 'Linked page', 'Verknüpfte Seite'),
+    'notice.attachment_unavailable': (
+        'Pièce jointe non récupérée : {name}',
+        'Attachment not downloaded: {name}',
+        'Anhang nicht heruntergeladen: {name}'),
     # Anytype page notices.
     'notice.table_skipped': (
         'Attention : tableau non importé',

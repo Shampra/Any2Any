@@ -17,6 +17,11 @@ class Templates:
         self.warnings = set()
         self.collection_templates = {}
 
+    def write_value(self, *args):
+        writer=getattr(type(self.engine),'resume_write_property',None)
+        if writer:return writer(self.engine,set_column_value,*args)
+        return set_column_value(*args)
+
     def type_key(self, value):
         value = str(value or '')
         aliases = {value, value.removeprefix('type-').removeprefix('ot-')}
@@ -101,6 +106,7 @@ class Templates:
         """One source template can supply properties to several collections."""
         engine = self.engine
         for oid in self.rows:
+            if isinstance(getattr(engine,'_skip',None),set) and oid in engine._skip:continue
             if oid not in engine.mapping:
                 continue
             result = engine.results[oid]
@@ -118,7 +124,7 @@ class Templates:
                         if saved['format'] in ('select', 'multi_select'):
                             keys = {opt['name']:key for key,opt in form.get('options', {}).items()}
                             value = [keys[saved['form']['options'][key]['name']] for key in value]
-                        set_column_value(engine.target, engine.dest_sid, engine.mapping[oid], cid, pid, value)
+                        self.write_value(engine.target, engine.dest_sid, engine.mapping[oid], cid, pid, value)
                     except (APIError, KeyError, TypeError, ValueError) as exc:
                         result['errors'].append('Propriété de template non reproduite : '+str(exc))
 
@@ -159,12 +165,14 @@ class Templates:
                 continue
             try:
                 set_default_template(engine.target, engine.dest_sid, cid, engine.mapping[oid],
-                    preserve_existing=cid in engine.existing_collections)
+                    preserve_existing=cid in engine.existing_collections or
+                        isinstance(getattr(engine,'resumed_collections',None),set) and cid in engine.resumed_collections)
                 installed.append({'collection_id':cid, 'source_id':oid, 'target_id':engine.mapping[oid]})
             except APIError as exc:
                 self.warnings.add('Template par défaut non appliqué : '+str(exc))
         # Keep the source-template lineage that the native client can display.
         for oid, doc in docs.items():
+            if isinstance(getattr(engine,'_skip',None),set) and oid in engine._skip:continue
             if oid in self.rows or oid not in engine.mapping:
                 continue
             ref = source_value(doc, 'source_object')
@@ -174,7 +182,7 @@ class Templates:
             templates = [value for value in refs if value in self.rows and value in engine.mapping]
             if len(templates) == 1:
                 try:
-                    set_column_value(engine.target, engine.dest_sid, engine.mapping[oid], 'any', 'template',
+                    self.write_value(engine.target, engine.dest_sid, engine.mapping[oid], 'any', 'template',
                                      {'id':engine.mapping[templates[0]], 'version':1})
                 except APIError as exc:
                     self.warnings.add('Référence au template non appliquée : '+str(exc))
