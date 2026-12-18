@@ -2,6 +2,11 @@
 
 **[Français](DEVELOPMENT.fr.md) · [English](DEVELOPMENT.en.md)**
 
+## Current state
+
+The Any2Any folder is now the sole working repository, with local Git metadata. Worktree descriptions below are historical. Publication includes both Anytype and Notion; shared changes must pass both source suites. The Anytype resume journal stays private in the user profile. Check translations too: `python -B dev/run_tests.py` covers engine messages, Notion explanations, both HTML pages and translation placeholders.
+
+
 ## Starting state
 
 - Common base: main, commit `684c8867ac67b6f4752743d23c88040103b19a98`, release 0.9.3.

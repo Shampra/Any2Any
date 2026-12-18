@@ -59,6 +59,8 @@ class CreationDateTests(unittest.TestCase):
         self.assertFalse(failed)
         self.assertEqual(rows[0]['query']['sort'][0], '-createdAt')
         self.assertEqual(rows[0]['query']['anyUi']['sort'][0]['propertyId'], 'createdAt')
+        self.assertEqual(cv.predicate({'property':'createdDate','condition':'exists'}),
+                         {'createdAt':{'$exists':True}})
 
     def test_custom_date_view_does_not_get_replaced_by_the_native_stamp(self):
         spec = {'key':'custom_date', 'internal_key':'abc123', 'name':'Creation date', 'format':'date'}

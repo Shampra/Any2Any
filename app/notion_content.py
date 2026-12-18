@@ -55,7 +55,7 @@ class Content:
             if kind=='mention':
                 mention=item.get('mention') or {};target=mention.get('page') or mention.get('database')
                 if target:
-                    oid=target['id'];value=escape(self.e.names.get(oid) or value or 'Page liée')
+                    oid=target['id'];value=escape(self.e.names.get(oid) or value or page_text('label.linked_page'))
                     url='https://www.notion.so/'+oid.replace('-','')
                 elif mention.get('date'):value=escape(mention['date'].get('start',''))
             if kind=='equation':value='$'+item.get('equation',{}).get('expression','')+'$'
@@ -120,7 +120,7 @@ class Content:
                 if fragment is None:
                     uri=self.e.media(self.source_id,data,typ)
                     if uri:fragment=image_markdown(uri,uri.name,data.get('width')) if typ=='image' else file_html(uri,uri.name)
-                    else:fragment='> Pièce jointe non récupérée : '+escape(data.get('name') or typ)
+                    else:fragment='> '+escape(page_text('notice.attachment_unavailable',name=data.get('name') or typ))
                 caption=text(data.get('caption',[]))
                 if caption and typ=='image' and uri:
                     from notion_native import caption_image

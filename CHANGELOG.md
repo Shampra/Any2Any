@@ -1,8 +1,14 @@
 # Changes / Modifications
 
-## 0.11.0 — 2026-11-24 — Mentions, clean properties, bilingual interface and Anytype import corrections
+## 0.11.0 — 2026-12-18 — Persistent resume, import fidelity and translations
 
 ### English
+
+- Remove the fixed 500-object import ceiling and make source discovery cancellable.
+- Persist source reads and destination identities to resume across restarts without blindly recreating objects, collections, properties, view hosts or files.
+- Complete links and relations across selections; protect detected manual edits and block retries of uncertain creations.
+- Add a server-side stop action and keep the import report available. Global-query incompatibilities remain unchanged.
+- Complete French/English/German coverage for both source workflows, compatibility analysis, composed progress, nested errors and the import confirmation. Keep source names and identifiers untouched.
 
 - Use Anytwo’s read-only creation stamp for Anytype system creation-date columns and view sorts; avoid duplicate collection properties while preserving custom homonyms.
 
@@ -24,6 +30,12 @@
 - Refresh the Anytype compatibility list, its translations and public documentation. Keep release-publication tests independent of locally built archives.
 
 ### Français
+
+- Retirer le plafond fixe de 500 objets et permettre l’arrêt de la lecture source.
+- Enregistrer les lectures et les correspondances pour reprendre après redémarrage sans recréer à l’aveugle objets, collections, propriétés, supports de vues ou fichiers.
+- Compléter les liens et relations entre sélections ; préserver les modifications manuelles détectées et bloquer les créations au résultat incertain.
+- Ajouter l’arrêt côté serveur et conserver le bilan de l’import. Les incompatibilités des queries globales restent inchangées.
+- Compléter les traductions français/anglais/allemand des deux parcours, de l’analyse de compatibilité, des progressions composées, des erreurs imbriquées et de la confirmation d’import. Préserver les noms et identifiants source.
 
 - Utiliser la date de création native en lecture seule d’Anytwo pour les colonnes et tris basés sur la date système Anytype, sans doublon de propriété ; préserver les propriétés personnalisées homonymes.
 

@@ -46,8 +46,20 @@ Les chats et discussions sont exclus de l’import ordinaire. L’option d’arc
 
 Certaines fonctionnalités sont absentes d’Anytwo ou ont un modèle différent. Cela concerne les couleurs de texte, de fond, de blocs, de cellules et de callouts, les types, la portée locale/globale des propriétés, les propriétés fichiers/images, les bookmarks enrichis, les discussions, les mini-apps et les dispositions Graph/Calendar. L’alignement et certaines compositions de blocs ne sont pas conservés. Les dates relatives, tris personnalisés, restrictions de relation hors périmètre et autres conditions non transposables sont signalés dans le bilan.
 
-L’import simple crée de nouvelles copies à chaque lancement. Il ne fournit pas de synchronisation ni d’annulation globale. La limite actuelle est de 500 objets, templates inclus, et de 100 Mio par fichier. La simulation examine le périmètre sans écrire dans Anytwo.
+L’import Anytype n’a plus de plafond fixe à 500 objets. Le bouton « Arrêter et reprendre plus tard » demande un arrêt côté serveur entre deux opérations ; une requête déjà envoyée termine son traitement avant la sauvegarde. Relancer l’import vers le même espace réutilise les correspondances connues, même après redémarrage de l’application. La limite de 100 Mio par fichier demeure. La simulation reste en lecture seule. La reprise n’est ni une synchronisation continue ni une annulation globale.
 
 Le bilan JSON contient les correspondances source/cible, les vues, les paramètres archivés, les transferts de fichiers, les adaptations et les erreurs. Il peut contenir le contenu source. Il est enregistré dans le profil actif.
 
 Les [détails de fidélité](IMPORT-FIDELITE.fr.md) précisent les conversions et les limites. L’[historique bilingue](../CHANGELOG.md) décrit les changements publiés et en préparation.
+
+## Journal de reprise Anytype
+
+Le profil actif contient `imports.sqlite3` et son verrou `imports.lock`. Le journal enregistre les espaces créés, objets, collections, propriétés identifiées, supports de vues et fichiers réutilisables. Les correspondances sont séparées par espace source, compte Anytwo et espace cible. Les identifiants cibles sont vérifiés avant réutilisation. Les créations et leurs identifiants sont enregistrés durablement ; deux processus ne peuvent pas utiliser simultanément le même journal.
+
+Les lectures de documents réussies avant un arrêt sont conservées pour reprendre la même sélection. Après une fin sans erreur, un nouvel import relit la source. Pour reprendre un import interrompu, conserver la source stable. Les objets terminés et inchangés sont réutilisés ; les éléments incomplets et les liens auparavant non résolus sont retraités quand leurs cibles deviennent disponibles. Les définitions de vues incompatibles restent signalées comme auparavant : aucune liste figée n’est créée à leur place.
+
+Avant de réécrire une fiche connue, l’outil compare son contenu et ses propriétés à l’état enregistré. Les modifications manuelles détectées bloquent cette réécriture et restent dans le bilan. Les vues de collection modifiées sont également conservées. Cela ne fusionne pas automatiquement des modifications concurrentes.
+
+L’API de création ne fournit pas de clé d’idempotence documentée. Si une réponse de création est perdue, l’outil conserve une intention au résultat incertain et refuse de créer une autre copie à l’aveugle. Ce cas demande une vérification de la destination. Les imports antérieurs à ce journal ne sont pas associés automatiquement, et supprimer le journal fait perdre les correspondances.
+
+Le journal contient des instantanés de contenu source et cible, mais pas les jetons de connexion. Il reste privé, hors des archives distribuées. Sauvegarder le profil application fermé pour conserver aussi les fichiers SQLite annexes éventuels. Le mécanisme de reprise Notion reste distinct et n’est pas étendu par ce correctif.

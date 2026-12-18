@@ -2,6 +2,11 @@
 
 **[Français](DEVELOPMENT.fr.md) · [English](DEVELOPMENT.en.md)**
 
+## État actuel
+
+Le dossier Any2Any est désormais le dépôt de travail unique, avec ses métadonnées Git locales. Les descriptions de worktrees ci-dessous sont historiques. La publication regroupe Anytype et Notion ; les corrections communes doivent passer les tests des deux sources. Le journal de reprise Anytype reste privé dans le profil utilisateur. Vérifier aussi les traductions : `python -B dev/run_tests.py` contrôle les messages du moteur, les explications Notion, les deux pages HTML et les paramètres des traductions.
+
+
 ## État de départ
 
 - Base commune : main, commit `684c8867ac67b6f4752743d23c88040103b19a98`, release 0.9.3.

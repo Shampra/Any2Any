@@ -519,11 +519,13 @@ async function startImport(){
   if(p.target.collection_mode==='create'&&!p.target.collection_name)return toast('Indiquez le nom de la collection.');
   if(p.target.type_mappings.some(t=>t.collection_mode==='create'&&!t.collection_name))return toast('Indiquez le nom de chaque collection.');
   const confirmText=window.Any2AnyI18n?Any2AnyI18n.t('Importer dans Anytwo ?\n\nDes espaces, collections, propriétés et objets vont être créés ou complétés. Aucun retour arrière automatique.\n\nIl est conseillé de commencer par un espace de test.'):'';
-  if(!window.confirm(confirmText||'Importer dans Anytwo ?'))return;
+  if(!window.confirm(window.Any2AnyI18n?.t(confirmText||'Importer dans Anytwo ?')||(confirmText||'Importer dans Anytwo ?')))return;
   hidden('log-overlay',false);hidden('import-report',true);hidden('export-report',true);
   $('log-lines').replaceChildren();S.lastReport=null;
   label('log-eyebrow','IMPORT RÉEL');label('log-title','Import Anytype → Anytwo');
-  label('log-status','Import en cours : ne fermez pas cette fenêtre.');
+  label('log-status','Import en cours · arrêt et reprise disponibles.');
+  label('stop-log','Arrêter et reprendre plus tard');
+  S.importJob=null;
   S.importRunning=true;updateImportButton();$('test-btn').disabled=true;
   const controller=new AbortController();S.simulation=controller;
   try {
@@ -533,7 +535,8 @@ async function startImport(){
     while(true){const {value,done}=await reader.read();buf+=decoder.decode(value||new Uint8Array(),{stream:!done});
       const parts=buf.split('\n');buf=parts.pop();
       for(const line of parts){if(!line.trim())continue;const evt=JSON.parse(line);
-        if(evt.event==='message')appendLog(evt.message);
+        if(evt.event==='started')S.importJob=evt.request_id;
+        else if(evt.event==='message')appendLog(evt.message);
         else if(evt.event==='object')appendLog(`${evt.name} — ${evt.status==='imported'?'importé':evt.status==='partial'?'partiel':'échec'} · ${evt.issues.length} adaptation(s), ${evt.errors.length} erreur(s)`);
         else if(evt.event==='summary'){renderFinalReport(evt);hadEnd=true;}
         else if(evt.event==='fatal'){appendLog('! '+evt.message);label('log-status','Import interrompu : modifications partielles possibles.');}
@@ -544,7 +547,7 @@ async function startImport(){
     else label('log-status','Import interrompu · modifications partielles possibles.');
   }catch(e){if(e.name==='AbortError')appendLog('! Connexion au journal interrompue : des écritures ont pu être réalisées.');
     else appendLog('! '+e.message);label('log-status','Import interrompu : vérifiez Anytwo avant de recommencer.');
-  }finally{S.importRunning=false;S.simulation=null;updateImportButton();$('test-btn').disabled=false;await refreshData({afterImport:true});}
+  }finally{S.importRunning=false;S.importJob=null;S.simulation=null;label('stop-log','Fermer');$('stop-log').disabled=false;updateImportButton();$('test-btn').disabled=false;await refreshData({afterImport:true});}
 }
 function appendLog(message){
   const el=document.createElement('div');el.className='log-line '+(message.includes('!')?'warning':message.startsWith('→')?'info':'');
@@ -579,7 +582,18 @@ async function simulate(){
   }catch(e){if(e.name!=='AbortError'){appendLog('! '+e.message);label('log-status','Impossible de terminer la simulation.');}}
   finally{S.simulation=null;$('test-btn').disabled=false;}
 }
-function closeLog(){if(S.importRunning){toast('Import en cours : attendez la fin avant de fermer le journal.');return;}if(S.simulation){S.simulation.abort();S.simulation=null;}hidden('log-overlay',true);}
+async function closeLog(){
+  if(S.importRunning){
+    if(!S.importJob)return toast('Préparation de l’import en cours…');
+    $('stop-log').disabled=true;
+    try{
+      await post('/api/import/cancel',{request_id:S.importJob});
+      label('log-status','Arrêt demandé · enregistrement de la reprise…');
+    }catch(e){$('stop-log').disabled=false;toast(e.message);}
+    return;
+  }
+  if(S.simulation){S.simulation.abort();S.simulation=null;}hidden('log-overlay',true);
+}
 function openSettings(){
   if(S.config.source_kind==='notion'){window.NotionSource.openSettings();return;}
   S.settingsOpen=true;
@@ -691,7 +705,7 @@ function bindEvents(){
   $('test-btn').addEventListener('click',simulate);
   $('import-btn').addEventListener('click',startImport);
   $('export-report').addEventListener('click',()=>{if(!S.lastReport)return;const blob=new Blob([JSON.stringify(S.lastReport,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='bilan-import-anytype-anytwo.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-  $('close-log').addEventListener('click',closeLog);$('stop-log').addEventListener('click',closeLog);
+  $('close-log').addEventListener('click',()=>{if(S.importRunning)return toast('Utilisez « Arrêter et reprendre plus tard » pour interrompre cet import.');closeLog();});$('stop-log').addEventListener('click',closeLog);
 }
 (async function init(){bindEvents();try{await loadConfig();if(S.config.choose_source_on_start)sourceWelcome();else await runChecks();}catch(e){
   toast('Initialisation : '+e.message);

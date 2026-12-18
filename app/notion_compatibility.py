@@ -61,7 +61,7 @@ def assess(blocks,properties,views=None):
         result.append({'category':'vue','type':kind,'count':count,'conversion':status,'note':note})
     return {'stage':'planned','items':result,'notes':[
         'Cette classification décrit la conversion prévue, pas un import déjà validé.',
-        'Le soulignement et les couleurs de texte/fond Notion ne sont pas garantis par le pont Markdown Anytwo actuel.',
+        'Le soulignement est conservé sur les versions compatibles d’Anytwo ; les couleurs de texte/fond ne sont pas reproduites.',
         'Les vues compatibles seront remappées avec filtres/tris/visibilité ; une condition non traduisible fera refuser la vue entière.',
         'Permissions, commentaires, historique, modèles actifs et automatisations ne sont pas recréés.',
     ]}

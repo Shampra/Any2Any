@@ -98,12 +98,18 @@ class SourceViews:
         for members in inventory.get('members',{}).values():
             self.items.update({v['id']:v for v in members})
         self.cache={}
+        self.check=lambda:None
+        self.read_cached=lambda oid:None
+        self.cache_read=lambda oid,doc:None
 
     def document(self,oid):
+        self.check()
         if oid not in self.docs:
-            doc=self.source.object_detail(self.sid,oid)
+            doc=self.read_cached(oid)
+            if doc is None:doc=self.source.object_detail(self.sid,oid)
             if not isinstance(doc,dict):raise APIError('Définition de vue source invalide')
             self.docs[oid]={**doc,'id':oid}
+            self.cache_read(oid,self.docs[oid])
         return self.docs[oid]
 
     def type_keys(self,value):
@@ -148,6 +154,7 @@ class SourceViews:
         _,ids,views=self.resolve(doc,block)
         result=[]
         for oid in ids:
+            self.check()
             if oid not in self.items:
                 detail=self.document(oid)
                 self.items[oid]={'id':oid,'name':str((detail.get('properties') or {}).get('name') or oid),

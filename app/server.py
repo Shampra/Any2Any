@@ -8,6 +8,7 @@ import pathlib
 import socket
 import sys
 import threading
+import uuid
 import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,6 +17,8 @@ from app_version import VERSION
 from api_clients import Anytype, Anytwo, APIError, discover_anytwo_port, probe_anytwo, candidate_anytwo_ports
 from logic import build_inventory, summary_inventory, simulate
 from migration import Engine
+from import_journal import ImportJournal
+from api_clients import cancellable_io, local_get
 
 ROOT = pathlib.Path(getattr(sys, '_MEIPASS', pathlib.Path(__file__).resolve().parent))
 from runtime_profile import get_profile, PROFILES, seed_unified_settings
@@ -346,6 +349,13 @@ class Handler(BaseHTTPRequestHandler):
                 if STATE['settings'].get('source_kind')=='notion':raise ValueError('Utilisez l’analyse Notion dédiée.')
                 self._stream_test(data)
                 return
+            if path == '/api/import/cancel':
+                with LOCK:
+                    job = STATE.get('anytype_import')
+                    if not job or job['id'] != data.get('request_id'):
+                        return self.response({'error':'Import introuvable.'},404)
+                    job['cancel'].set()
+                return self.response({'stopping':True})
             if path == '/api/import':
                 self._stream_import(data)
                 return
@@ -368,19 +378,32 @@ class Handler(BaseHTTPRequestHandler):
             return self.response({'error':'Un autre import est déjà en cours.'},409)
         with LOCK:
             STATE['latest_report']=None
-        self._headers('application/x-ndjson; charset=utf-8')
+            job = {'id':str(uuid.uuid4()), 'cancel':threading.Event()}
+            STATE['anytype_import'] = job
         report=None
         engine=None
+        journal=None
+        def check():
+            if job['cancel'].is_set():
+                raise APIError('Import arrêté. Relancez la même sélection vers le même espace pour reprendre sans doublons.',499)
+        def send(event):
+            self.wfile.write((json.dumps(event,ensure_ascii=False)+'\n').encode('utf-8'))
+            self.wfile.flush()
         try:
+            self._headers('application/x-ndjson; charset=utf-8')
             s=STATE['settings']
             source=Anytype(s['anytype_port'],s['anytype_key'])
             target=Anytwo(s['anytwo_port'])
-            engine=Engine(source,target,inventory,plan)
-            for event in engine.run():
-                if event.get('event')=='summary':
-                    report={k:v for k,v in event.items() if k!='event'}
-                self.wfile.write((json.dumps(event, ensure_ascii=False)+'\n').encode('utf-8'))
-                self.wfile.flush()
+            send({'event':'started','request_id':job['id']})
+            with cancellable_io(check):
+                health=local_get(target.port,'/v1/health',timeout=5)
+                journal=ImportJournal(CONFIG_DIR/'imports.sqlite3',sid,health.get('account'))
+                engine=Engine(source,target,inventory,plan,journal=journal,check=check,
+                              progress=lambda message:send({'event':'message','message':message}))
+                for event in engine.run():
+                    if event.get('event')=='summary':
+                        report={k:v for k,v in event.items() if k!='event'}
+                    send(event)
         except (APIError, ValueError, KeyError, TypeError, OSError) as exc:
             if engine is not None:
                 for result in engine.results.values():
@@ -397,6 +420,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.flush()
                 except OSError: break
         finally:
+            if engine:
+                try:engine.save_resume_state()
+                except APIError as exc:
+                    if report:report.setdefault('errors',[]).append(str(exc))
+            if journal:journal.close()
+            with LOCK:
+                if STATE.get('anytype_import') is job:STATE.pop('anytype_import',None)
             if report:
                 with LOCK:
                     STATE['latest_report']=report
