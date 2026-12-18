@@ -2385,6 +2385,16 @@
     "Unterstreichung bleibt auf kompatiblen Anytwo-Versionen erhalten; Text- und Hintergrundfarben werden nicht übernommen."
   ]
 });
+  Object.assign(messages, {
+  ": crée des copies et conserve localement les correspondances Anytype pour reprendre un import ou compléter les liens.": [
+    ": creates copies and saves Anytype mappings locally to resume an import or complete links.",
+    ": erstellt Kopien und speichert Anytype-Zuordnungen lokal, um einen Import fortzusetzen oder Links zu vervollständigen."
+  ],
+  ": mode prévu pour de futures mises à jour automatiques, indisponible actuellement.": [
+    ": planned for future automatic updates; currently unavailable.",
+    ": für künftige automatische Aktualisierungen vorgesehen, derzeit nicht verfügbar."
+  ]
+});
   const templateRules=Object.entries(templates).map(([fr,pair])=>({
     rx:new RegExp('^'+fr.split('{}').map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('([\\s\\S]*?)')+'$'),
     en:pair[0],de:pair[1]}));
