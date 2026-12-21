@@ -67,27 +67,40 @@ The interface listens on `127.0.0.1`, starting at port `8766`. On Windows, setti
 
 ## Known limitations
 
-**Features without an importable equivalent in Anytwo**
+**Features without a supported equivalent in Anytwo**
 
-- Text, background, block, cell and callout colours.
-- Chart, feed, map and timeline views (Notion).
-- File/image properties (Anytype); live formulas, buttons, rich-text and file/media properties (Notion).
-- Rich bookmarks, discussions and mini-apps: source behaviour not reproduced.
+- Text, background, block, cell and callout colours — 🔵 Anytype · ⚫ Notion.
+- Text alignment within blocks and cells — 🔵 Anytype · ⚫ Notion.
+- Views inside callouts or block columns — 🔵 Anytype · ⚫ Notion.
+- File and image properties — 🔵 Anytype.
+- Graph and Calendar views — 🔵 Anytype.
+- Live-formula, button, rich-text and file/media properties — ⚫ Notion.
+- Chart, feed, map, calendar and timeline views — ⚫ Notion.
+- Forms — ⚫ Notion.
+- Action-button blocks — ⚫ Notion.
+- Breadcrumbs, tabs, reminders, sub-items and automations — ⚫ Notion.
+- Cover images and conditional view colours — ⚫ Notion.
 
-**Other migration limitations**
+**Different behaviour**
 
-- Anytype types and local/global property scope: different models.
-- Global Anytype views: one destination collection only; property-based or multiple sources not converted.
-- Calendar views (Anytype), calendars and wikis (Notion): import unsupported or under investigation.
-- Some dynamic filters, custom sorts and relation restrictions cannot be mapped.
-- Text/cell alignment and advanced layouts not preserved; views inside callouts or columns not reproduced identically.
-- Notion tables of contents and nested Anytype tables of contents: static links.
-- Notion: link previews, breadcrumbs, tabs, reminders, history, conditional colours, sub-items and automations not carried over; covers placed inside page content.
-- Built-in Anytype widgets skipped; Notion sidebar inaccessible through the API.
-- Anytype bookmark properties and original system timestamps not preserved.
-- Anytype simulation limited to 5,000 objects; files limited to 100 MiB.
-- No continuous synchronization, global rollback or persistent Notion write resumption.
-- Older imports not associated automatically; an uncertain creation can block Anytype resumption.
+- Types and local/global property scope — 🔵 Anytype.
+- Global views: one destination collection only; property-based or multiple sources not converted — 🔵 Anytype.
+- Rich bookmarks and link previews: source presentation not preserved — 🔵 Anytype · ⚫ Notion.
+- Discussions: not recreated as native conversations — 🔵 Anytype · ⚫ Notion.
+
+**Importer or API limitations**
+
+- Some dynamic filters, custom sorts and relation restrictions cannot be mapped — 🔵 Anytype · ⚫ Notion.
+- Nested tables of contents: static links; native conversion incomplete — 🔵 Anytype.
+- Tables of contents: static links; native conversion not yet implemented — ⚫ Notion.
+- Mini-apps and bookmark properties not imported; built-in widgets skipped — 🔵 Anytype.
+- Original system creation/modification timestamps not restored — 🔵 Anytype.
+- History and sidebar not imported; wiki import under investigation — ⚫ Notion.
+- Simulation limited to 5,000 objects — 🔵 Anytype.
+- Files limited to 100 MiB — 🔵 Anytype · ⚫ Notion.
+- No continuous synchronization or global rollback — 🔵 Anytype · ⚫ Notion.
+- Resumption: older imports not associated automatically; uncertain creations can block progress — 🔵 Anytype.
+- No persistent write resumption — ⚫ Notion.
 
 ## About the project
 
