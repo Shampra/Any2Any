@@ -1,6 +1,6 @@
 # Changes / Modifications
 
-## Unreleased — Native Notion TOCs and patch batch 1
+## 0.11.1 — 2026-12-21 — Migration recovery, privacy and property matching
 
 ### English
 
