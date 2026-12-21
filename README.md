@@ -71,11 +71,27 @@ L’interface écoute uniquement sur `127.0.0.1` (port local à partir de `8766`
 
 ## Limitations connues
 
-Les applications ont des modèles différents. Les formules Notion deviennent des résultats figés. Les boutons, couleurs de texte/fond, rappels, historique et certains formats de vues ou de blocs peuvent être adaptés ou non repris. Les graphiques Notion ne sont pas importés ; certains regroupements de vues inline sont adaptés en listes. Les vues de collection compatibles conservent leurs regroupements, leurs filtres et leur tri. Les galeries reprennent **Fit image**, et l’ouverture se fait en **side peek**, sauf indication explicite de pleine page fournie par la source. Les limites affichées dans l’application sont propres à la source choisie ; les bilans précisent les pertes détectées. Consultez aussi [le fonctionnement de l’import Notion](docs/NOTION-IMPORT.fr.md).
+**Fonctionnalités sans équivalent importable dans Anytwo**
 
-Certaines fonctionnalités Anytype ne sont pas encore disponibles dans Anytwo ou ont un fonctionnement différent qui empêche leur reprise à l’identique. Cela concerne les couleurs (texte, fond, blocs, cellules, callouts), les types, les propriétés locales et globales, les propriétés de type fichier ou image, les bookmarks, les discussions, les mini-apps et les affichages de collection Graph et Calendar. L’alignement dans les blocs et les cellules, ainsi que les mises en page avancées avec vues dans des callouts ou des colonnes, ne sont pas toujours conservés. Les propriétés fichiers/images sont remplacées par leur contenu en début de page lorsque les fichiers sont récupérés. Les vues en ligne globales sont limitées à une seule collection Anytwo. Elles ne restent pas dans des colonnes de blocs. Certains filtres dynamiques et restrictions de relation ne sont pas transposables. Les widgets système Anytype sont ignorés et la configuration de la barre latérale Notion n’est pas accessible via son API publique. Les templates Anytype sont importés comme templates Anytwo avec leurs propriétés, leur contenu et leur défaut de collection lorsque celui-ci est déterminable. Les sommaires Anytype utilisent le bloc dynamique natif sur les versions Anytwo compatibles ; les sommaires imbriqués et ceux de Notion restent des liens statiques. Les filtres compatibles conservent leurs groupes ET/OU, les sélections simples et les conditions de valeurs vides. Les dates relatives et certaines conditions avancées restent signalées si elles ne peuvent pas être transposées exactement. Le soulignement et certaines présentations de vues dépendent de la version d’Anytwo.
+- Couleurs des textes, fonds, blocs, cellules et callouts.
+- Vues graphique, fil d’actualité, carte et chronologie (Notion).
+- Propriétés fichiers/images (Anytype) ; formules recalculées, boutons, texte riche et fichiers/médias (Notion).
+- Bookmarks enrichis, discussions et mini-apps : fonctionnement source non reproduit.
 
-Depuis Anytype, l’import peut être arrêté puis relancé vers le même espace : les correspondances sont enregistrées localement pour réutiliser les objets déjà créés, reprendre les éléments incomplets et compléter les liens entre plusieurs imports. Il n’y a plus de plafond fixe à 500 objets. Les changements manuels détectés sont conservés et signalés. Cette reprise concerne les imports réalisés avec le journal persistant ; les anciennes copies ne sont pas reconnues par leur seul nom. Les lectures Notion interrompues restent réutilisables en mémoire pendant 30 minutes, sans reprise persistante des écritures. Il n’y a pas d’annulation globale.
+**Autres limites de migration**
+
+- Types et portée locale/globale des propriétés Anytype : modèles différents.
+- Vues globales Anytype : une seule collection cible ; sources par propriété ou multiples non converties.
+- Vues Calendar (Anytype), calendriers et wikis (Notion) : import non pris en charge ou à étudier.
+- Certains filtres dynamiques, tris personnalisés et restrictions de relation non transposables.
+- Alignement des textes/cellules et mises en page avancées non conservés ; vues dans les callouts ou colonnes non reproduites à l’identique.
+- Sommaires Notion et sommaires imbriqués Anytype : liens statiques.
+- Notion : aperçus de liens, fil d’Ariane, onglets, rappels, historique, couleurs conditionnelles, sous-éléments et automatisations non repris ; couvertures placées dans le contenu.
+- Widgets système Anytype ignorés ; barre latérale Notion inaccessible par API.
+- Propriétés des bookmarks Anytype et dates système d’origine non conservées.
+- Simulation Anytype limitée à 5 000 objets ; fichiers limités à 100 Mio.
+- Pas de synchronisation continue, d’annulation globale ni de reprise persistante des écritures Notion.
+- Anciens imports non associés automatiquement ; une création incertaine peut bloquer la reprise Anytype.
 
 ## À propos du projet
 

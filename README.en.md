@@ -67,11 +67,27 @@ The interface listens on `127.0.0.1`, starting at port `8766`. On Windows, setti
 
 ## Known limitations
 
-The applications have different data models. Notion formulas become static results. Buttons, text/background colors, reminders, history and some view or block formats may be adapted or omitted. Notion charts are not imported; grouped inline views may become lists. Compatible collection views preserve grouping, filters and sorting. Galleries preserve **Fit image** and pages use **side peek** unless the source explicitly supplies full-page opening. The app shows source-specific limitations and each report lists detected changes. See [Notion import details](docs/NOTION-IMPORT.en.md).
+**Features without an importable equivalent in Anytwo**
 
-Some Anytype features are not yet available in Anytwo or work differently, preventing an identical migration. This affects colours (text, background, blocks, cells, callouts), types, local and global properties, file or image properties, bookmarks, discussions, mini-apps, and the Graph and Calendar collection layouts. Alignment within blocks and table cells, and advanced layouts with views inside callouts or columns, may not be preserved. File/image properties are replaced by their content at the start of the page when file retrieval is enabled. Global inline views are limited to a single Anytwo collection. They cannot stay inside block columns. Some dynamic filters and relation restrictions cannot be transferred. The importer skips built-in Anytype widgets, and Notion's public API does not expose its sidebar configuration. Anytype templates become native Anytwo templates with their properties, content and an unambiguous collection default. Anytype tables of contents use the native dynamic block on compatible Anytwo versions; nested tables of contents and Notion tables of contents remain static links. Compatible filters preserve AND/OR groups, single-select conditions and empty-value conditions. Relative dates and other advanced conditions are reported when they cannot be translated exactly. Underlining and some view layouts depend on the Anytwo version.
+- Text, background, block, cell and callout colours.
+- Chart, feed, map and timeline views (Notion).
+- File/image properties (Anytype); live formulas, buttons, rich-text and file/media properties (Notion).
+- Rich bookmarks, discussions and mini-apps: source behaviour not reproduced.
 
-Anytype imports can be stopped and relaunched into the same space: local persistent identities reuse previously created objects, resume incomplete items and complete links across imports. There is no fixed 500-object ceiling. Detected manual changes are preserved and reported. This applies to imports recorded in the persistent journal; older copies are not matched by name alone. Interrupted Notion reads remain reusable in memory for 30 minutes, without persistent write resumption. There is no global rollback.
+**Other migration limitations**
+
+- Anytype types and local/global property scope: different models.
+- Global Anytype views: one destination collection only; property-based or multiple sources not converted.
+- Calendar views (Anytype), calendars and wikis (Notion): import unsupported or under investigation.
+- Some dynamic filters, custom sorts and relation restrictions cannot be mapped.
+- Text/cell alignment and advanced layouts not preserved; views inside callouts or columns not reproduced identically.
+- Notion tables of contents and nested Anytype tables of contents: static links.
+- Notion: link previews, breadcrumbs, tabs, reminders, history, conditional colours, sub-items and automations not carried over; covers placed inside page content.
+- Built-in Anytype widgets skipped; Notion sidebar inaccessible through the API.
+- Anytype bookmark properties and original system timestamps not preserved.
+- Anytype simulation limited to 5,000 objects; files limited to 100 MiB.
+- No continuous synchronization, global rollback or persistent Notion write resumption.
+- Older imports not associated automatically; an uncertain creation can block Anytype resumption.
 
 ## About the project
 
