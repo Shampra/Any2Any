@@ -309,6 +309,7 @@ def simulate(anytype, inventory, plan):
     from view_conversion import UnsupportedView
     view_sources=SourceViews(anytype,source_space['id'],inventory)
     queued = deque(selected)
+    waiting = {x['id'] for x in selected}
     visited = set()
     ignored = set(RECENT_WIDGET_TARGETS)
     selected_ids = {x['id'] for x in selected}
@@ -317,6 +318,7 @@ def simulate(anytype, inventory, plan):
     while queued:
         obj = queued.popleft()
         oid = obj['id']
+        waiting.discard(oid)
         if oid in visited or oid in ignored:
             continue
         visited.add(oid)
@@ -343,10 +345,10 @@ def simulate(anytype, inventory, plan):
                 if ref in ignored:
                     continue
                 target_name = indexed[ref]['name']
-                if ref in visited or any(x['id'] == ref for x in queued):
+                if ref in visited or ref in waiting:
                     continue
                 if follow:
-                    queued.append(indexed[ref])
+                    queued.append(indexed[ref]); waiting.add(ref)
                     if ref not in selected_ids:
                         extra += 1
                     if ref in view_ids:yield f'  ↳ Document de vue intégrée « {target_name} » : objet ajouté au périmètre.'
@@ -356,9 +358,6 @@ def simulate(anytype, inventory, plan):
         except APIError as exc:
             errors += 1
             yield f'  ! Impossible d’inspecter les liens : {exc}'
-        if len(visited) + len(queued) > 5000:
-            yield '! Limite de sécurité de 5 000 objets atteinte : analyse arrêtée.'
-            break
     yield f'BILAN : {len(visited)} objet(s) prévu(s), {extra} ajouté(s) par les liens, {errors} erreur(s) de lecture.'
     if plan.get('archive_chats'):
         from chat_archives import histories

@@ -136,6 +136,28 @@ class TemplateImportTests(unittest.TestCase):
         prop = next(h for h in headers if h['kind']=='property')
         self.assertEqual(prop['data'], {'space':'dest', 'object':'page', 'owner':'tasks', 'property':'prop-State'})
 
+    def test_toc_inside_columns_is_native_and_moves_after_columns(self):
+        original=Source.object_detail
+        def detail(source,sid,oid):
+            doc=original(source,sid,oid)
+            if oid=='a':
+                doc['blocks']=[{'type':'row','id':'row','indent':0},
+                    {'type':'column','id':'column','indent':1,'width':1},
+                    {'type':'table_of_contents','id':'toc','indent':2},
+                    {'type':'heading_1','text':'Inside','indent':2},
+                    {'type':'column','id':'second-column','indent':1,'width':1},
+                    {'type':'paragraph','text':'Other column','indent':2},
+                    {'type':'heading_2','text':'Following','indent':0}]
+            return doc
+        with patch.object(Source,'object_detail',detail):
+            _,_,_,bodies,_,_,engine=self.run_import()
+        markdown=next(c.args[3] for c in bodies.call_args_list if c.args[2]=='page')
+        self.assertEqual(markdown.count('"kind":"table-of-contents"'),1)
+        self.assertLess(markdown.index('<!-- /any:columns -->'),markdown.index('"kind":"table-of-contents"'))
+        self.assertLess(markdown.index('"kind":"table-of-contents"'),markdown.index('Following'))
+        self.assertNotIn('ANY2ANY_NOTION_TOC',markdown)
+        self.assertTrue(any('déplacé' in issue for issue in engine.results['a']['issues']))
+
     def test_failed_template_does_not_become_collection_default(self):
         _, _, _, _, _, _, engine = self.run_import()
         engine.results['tpl']['errors'].append('body failed')

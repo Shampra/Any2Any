@@ -67,7 +67,10 @@ Le bouton d’état des API, en haut à droite, permet de rouvrir les réglages 
 Pour explorer des données fictives sans connexion ni import réel, utilisez `demo.bat` (Windows), `Any2Any.command --demo` (macOS) ou `python app/server.py --demo`, selon votre archive. L’import reste désactivé dans ce mode, mais l’interface et la langue se testent librement.
 
 
-L’interface écoute uniquement sur `127.0.0.1` (port local à partir de `8766`). Les réglages sont conservés dans `%APPDATA%/any2any` sous Windows. Les autorisations mémorisées dans les profils de développement peuvent être reprises à la première ouverture, sans modifier les anciennes configurations. Les secrets mémorisés sont protégés par Windows DPAPI. Le port Anytwo habituel est `31310` et le port Anytype habituel `31009`.
+L’interface écoute uniquement sur `127.0.0.1` (port local à partir de `8766`). Les réglages sont conservés dans `%APPDATA%/any2any` sous Windows. Les autorisations mémorisées dans les profils de développement peuvent être reprises à la première ouverture, sans modifier les anciennes configurations. Les secrets mémorisés sont protégés par Windows DPAPI.
+
+La mémorisation Anytype est facultative : protégée par Windows et activée par défaut sous Windows ; désactivée par défaut sur les autres systèmes, où l’option enregistre la clé en clair dans le profil. Le bilan et les paramètres permettent de supprimer le journal de reprise et ses fichiers SQLite annexes, après confirmation. Cette suppression conserve les documents Anytwo, les bilans et les autorisations, mais perd les correspondances permettant la reprise et la prévention des doublons.
+ Le port Anytwo habituel est `31310` et le port Anytype habituel `31009`.
 
 ## Limitations connues
 
@@ -76,6 +79,7 @@ L’interface écoute uniquement sur `127.0.0.1` (port local à partir de `8766`
 - Couleurs des textes, fonds, blocs, cellules et callouts — 🔵 Anytype · ⚫ Notion.
 - Alignement des textes dans les blocs et les cellules — 🔵 Anytype · ⚫ Notion.
 - Vues dans les callouts ou les colonnes de blocs — 🔵 Anytype · ⚫ Notion.
+- Sommaire imbriqué : déplacé après le bloc englobant pour rester fonctionnel — 🔵 Anytype · ⚫ Notion.
 - Propriétés fichiers et images — 🔵 Anytype.
 - Vues Graph et Calendar — 🔵 Anytype.
 - Propriétés formules recalculées, boutons, texte riche et fichiers/médias — ⚫ Notion.
@@ -95,15 +99,12 @@ L’interface écoute uniquement sur `127.0.0.1` (port local à partir de `8766`
 **Limites de l’importeur ou des API**
 
 - Certains filtres dynamiques, tris personnalisés et restrictions de relation non transposables — 🔵 Anytype · ⚫ Notion.
-- Sommaires imbriqués : liens statiques, conversion native à compléter — 🔵 Anytype.
-- Sommaires : liens statiques, conversion native à ajouter — ⚫ Notion.
 - Mini-apps et propriétés des bookmarks non importées ; widgets système ignorés — 🔵 Anytype.
 - Dates système de création/modification d’origine non restituées — 🔵 Anytype.
 - Historique et barre latérale non importés ; wikis à étudier — ⚫ Notion.
-- Simulation limitée à 5 000 objets — 🔵 Anytype.
 - Fichiers limités à 100 Mio — 🔵 Anytype · ⚫ Notion.
 - Pas de synchronisation continue ni d’annulation globale — 🔵 Anytype · ⚫ Notion.
-- Reprise : anciens imports non associés automatiquement ; blocage possible après une création incertaine — 🔵 Anytype.
+- Reprise : anciens imports non associés automatiquement ; cas ambigus ou non vérifiables à contrôler manuellement — 🔵 Anytype.
 - Pas de reprise persistante des écritures — ⚫ Notion.
 
 ## À propos du projet

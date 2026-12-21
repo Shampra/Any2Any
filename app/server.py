@@ -17,7 +17,8 @@ from app_version import VERSION
 from api_clients import Anytype, Anytwo, APIError, discover_anytwo_port, probe_anytwo, candidate_anytwo_ports
 from logic import build_inventory, summary_inventory, simulate
 from migration import Engine
-from import_journal import ImportJournal
+from import_journal import ImportJournal, journal_files, purge
+from private_files import private_dir, private_touch, write_private_text
 from api_clients import cancellable_io, local_get
 
 ROOT = pathlib.Path(getattr(sys, '_MEIPASS', pathlib.Path(__file__).resolve().parent))
@@ -29,6 +30,34 @@ STATIC = ROOT / 'static'
 STATE = {'settings': {}, 'inventories': {}, 'demo': False, 'latest_report': None}
 LOCK = threading.RLock()
 IMPORT_LOCK = threading.Lock()
+CONTENT_POLICY = ("default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; "
+                  "form-action 'none'; frame-ancestors 'none'")
+
+
+def secure_storage():
+    return os.name == 'nt'
+
+
+def resume_data():
+    if STATE['demo']:return {'exists':False,'bytes':0,'busy':False}
+    files=journal_files(CONFIG_DIR/'imports.sqlite3')
+    total=0;exists=False
+    for path in files:
+        try:total+=path.stat().st_size;exists=True
+        except FileNotFoundError:pass
+    return {'exists':exists,'bytes':total,'busy':IMPORT_LOCK.locked()}
+
+
+def protect_profile():
+    if not CONFIG_DIR.exists():return
+    private_dir(CONFIG_DIR)
+    for path in [CONFIG_PATH,CONFIG_PATH.with_suffix('.tmp'),*journal_files(CONFIG_DIR/'imports.sqlite3')]:
+        if path.exists():private_touch(path)
+    folder=CONFIG_DIR/'reports'
+    if folder.exists():
+        private_dir(folder)
+        for path in folder.glob('*.json'):
+            if path.is_file():private_touch(path)
 
 
 def protected_encode(secret):
@@ -81,42 +110,43 @@ def protected_decode(encoded):
 
 
 def load_settings():
+    protect_profile()
     try:
         data = json.loads(CONFIG_PATH.read_text(encoding='utf-8'))
         return {'anytwo_port': data.get('anytwo_port', 31310),
                 'anytype_port': data.get('anytype_port', 31009),
                 'anytype_key': protected_decode(data.get('anytype_key', '')),
+                'anytype_remember':bool(data.get('anytype_remember',bool(data.get('anytype_key')) or secure_storage())),
                 'notion_token':protected_decode(data.get('notion_token','')),
                 'notion_remember':bool(data.get('notion_token')),
                 'source_kind':data.get('source_kind','notion' if RUNTIME_PROFILE.name=='notion-dev' else 'anytype')}
     except (OSError, ValueError, TypeError):
-        return {'anytwo_port': 31310, 'anytype_port': 31009, 'anytype_key': '', 'notion_token':'','notion_remember':False,
+        return {'anytwo_port': 31310, 'anytype_port': 31009, 'anytype_key': '', 'anytype_remember':secure_storage(), 'notion_token':'','notion_remember':False,
                 'source_kind':'notion' if RUNTIME_PROFILE.name=='notion-dev' else 'anytype'}
 
 
 def save_settings():
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    settings = STATE['settings']
-    encoded = protected_encode(settings.get('anytype_key', '')) if settings.get('anytype_key') else ''
-    data = {'anytwo_port': settings.get('anytwo_port'),
-            'anytype_port': settings.get('anytype_port', 31009),
-            'anytype_key': encoded,
-            'source_kind':settings.get('source_kind','notion'),
-            'notion_token':protected_encode(settings.get('notion_token','')) if settings.get('notion_remember') else ''}
-    tmp = CONFIG_PATH.with_suffix('.tmp')
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
-    if os.name != 'nt':
-        tmp.chmod(0o600)
-    tmp.replace(CONFIG_PATH)
+    private_dir(CONFIG_DIR)
+    settings=STATE['settings']
+    remember=bool(settings.get('anytype_remember',secure_storage()))
+    def encoded(value,keep):
+        if not value or not keep:return ''
+        result=protected_encode(value)
+        if not result:raise APIError('Mémorisation sécurisée indisponible. Décochez la mémorisation pour utiliser la session seulement.')
+        return result
+    data={'anytwo_port':settings.get('anytwo_port'), 'anytype_port':settings.get('anytype_port',31009),
+          'anytype_key':encoded(settings.get('anytype_key'),remember),'anytype_remember':remember,
+          'source_kind':settings.get('source_kind','notion'),
+          'notion_token':encoded(settings.get('notion_token'),settings.get('notion_remember'))}
+    write_private_text(CONFIG_PATH,json.dumps(data,ensure_ascii=False,indent=2))
+
+
+def save_report_file(name,report):
+    write_private_text(private_dir(CONFIG_DIR/'reports')/name,json.dumps(report,ensure_ascii=False,indent=2))
 
 
 def save_notion_report(report):
-    """Checkpoint each import in its isolated profile, without source credentials."""
-    folder=CONFIG_DIR/'reports';folder.mkdir(parents=True,exist_ok=True)
-    path=folder/('notion-'+str(report['id'])+'.json')
-    tmp=path.with_suffix('.tmp')
-    tmp.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
-    tmp.replace(path)
+    save_report_file('notion-'+str(report['id'])+'.json',report)
     with LOCK:STATE['latest_report']=report
 
 
@@ -179,6 +209,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Content-Security-Policy', CONTENT_POLICY)
         if length is not None:
             self.send_header('Content-Length', str(length))
         self.end_headers()
@@ -198,6 +229,11 @@ class Handler(BaseHTTPRequestHandler):
         hostname = f'http://127.0.0.1:{self.server.server_port}'
         return origin in (hostname, f'http://localhost:{self.server.server_port}')
 
+    def _host_ok(self):
+        host = (self.headers.get('Host') or '').strip().lower()
+        port = self.server.server_port
+        return host in (f'127.0.0.1:{port}', f'localhost:{port}', f'[::1]:{port}')
+
     def _json(self):
         content_type = self.headers.get('Content-Type','')
         if not content_type.startswith('application/json'):
@@ -208,14 +244,16 @@ class Handler(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(size) or b'{}')
 
     def do_GET(self):
+        if not self._host_ok():
+            return self.response({'error':'Hôte refusé.'}, 403)
         path = urllib.parse.urlsplit(self.path).path
         if path == '/':
             path = '/index.html'
-        if path in ('/index.html', '/app.js', '/style.css', '/pair.html', '/pair.js', '/i18n.js', '/anytwo-logo.png', '/notion.js'):
+        if path in ('/index.html', '/app.js', '/style.css', '/pair.html', '/pair.js', '/i18n.js', '/privacy.js', '/property-matching.js', '/anytwo-logo.png', '/anytype-logo.svg', '/notion.js'):
             file = STATIC / path.lstrip('/')
             if file.exists():
                 data = file.read_bytes()
-                mime = ('image/png' if path.endswith('png') else 'text/html' if path.endswith('html') else
+                mime = ('image/png' if path.endswith('png') else 'image/svg+xml' if path.endswith('svg') else 'text/html' if path.endswith('html') else
                         'text/javascript' if path.endswith('js') else 'text/css')
                 self._headers(f'{mime}; charset=utf-8', length=len(data))
                 self.wfile.write(data)
@@ -290,11 +328,15 @@ class Handler(BaseHTTPRequestHandler):
                 if STATE.get('latest_report') is None:
                     return self.response({'error':'Pas de rapport disponible.'},404)
                 return self.response(STATE['latest_report'])
+            if path == '/api/resume':
+                return self.response(resume_data())
             if path == '/api/config':
                 s = STATE['settings']
                 return self.response({'anytype_port':s.get('anytype_port',31009),
                                       'anytwo_port':s.get('anytwo_port',31310),
                                       'anytype_has_key':bool(s.get('anytype_key')),
+                                      'anytype_remember':bool(s.get('anytype_remember',secure_storage())),
+                                      'secure_storage':secure_storage(),
                                       'demo':STATE['demo'],
                                       'profile':RUNTIME_PROFILE.name,
                                       'version':VERSION,
@@ -304,10 +346,12 @@ class Handler(BaseHTTPRequestHandler):
                                       'notion_has_token':bool(s.get('notion_token')),
                                       'source_kind':s.get('source_kind','notion' if RUNTIME_PROFILE.name=='notion-dev' else 'anytype')})
             self.response({'error':'Ressource introuvable'},404)
-        except (APIError, ValueError, KeyError, TypeError) as exc:
+        except (APIError, ValueError, KeyError, TypeError, OSError) as exc:
             self.fail(exc)
 
     def do_POST(self):
+        if not self._host_ok():
+            return self.response({'error':'Hôte refusé.'}, 403)
         if not self._origin_ok():
             return self.response({'error':'Origine refusée.'},403)
         try:
@@ -332,8 +376,23 @@ class Handler(BaseHTTPRequestHandler):
                             raise ValueError(f'Port {k} invalide.')
                 if 'anytype_key' in data:
                     s['anytype_key'] = str(data['anytype_key']).strip()
+                if 'anytype_remember' in data:
+                    if not isinstance(data['anytype_remember'],bool):raise ValueError('Choix de mémorisation invalide.')
+                    s['anytype_remember']=data['anytype_remember']
                 save_settings()
                 return self.response({'ok':True})
+            if path == '/api/resume/clear':
+                if STATE['demo']:return self.response({'removed_bytes':0})
+                if not IMPORT_LOCK.acquire(blocking=False):
+                    return self.response({'error':'Un autre import est déjà en cours.'},409)
+                try:
+                    removed=purge(CONFIG_DIR/'imports.sqlite3')
+                    return self.response({'removed_bytes':removed})
+                except APIError as exc:
+                    return self.response({'error':str(exc)},409 if exc.status==409 else 500)
+                except OSError:
+                    return self.response({'error':'Suppression des données de reprise incomplète. Réessayez après avoir fermé les autres instances.'},500)
+                finally:IMPORT_LOCK.release()
             if path == '/api/pair/start':
                 return self.response(Anytype(STATE['settings']['anytype_port']).challenge())
             if path == '/api/pair/finish':
@@ -344,11 +403,23 @@ class Handler(BaseHTTPRequestHandler):
                     raise APIError('Anytype n’a pas renvoyé de clé API.')
                 STATE['settings']['anytype_key'] = key
                 save_settings()
-                return self.response({'ok':True})
+                return self.response({'ok':True,'remembered':bool(STATE['settings'].get('anytype_remember',secure_storage()))})
             if path == '/api/simulate':
                 if STATE['settings'].get('source_kind')=='notion':raise ValueError('Utilisez l’analyse Notion dédiée.')
                 self._stream_test(data)
                 return
+            if path == '/api/import/properties':
+                from property_matching import validate
+                with LOCK:
+                    job=STATE.get('anytype_import')
+                    pending=(job or {}).get('property_review')
+                    if (not job or job['id']!=data.get('request_id') or not pending
+                            or pending['id']!=data.get('review_id') or pending['ready'].is_set()):
+                        return self.response({'error':'Ce choix de propriétés n’est plus attendu.'},409)
+                    try:pending['choices']=validate(pending['group'],data.get('choices'))
+                    except APIError as exc:return self.response({'error':str(exc)},400)
+                    pending['ready'].set()
+                return self.response({'ok':True})
             if path == '/api/import/cancel':
                 with LOCK:
                     job = STATE.get('anytype_import')
@@ -360,7 +431,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._stream_import(data)
                 return
             return self.response({'error':'Ressource introuvable'},404)
-        except (APIError, ValueError, KeyError, TypeError) as exc:
+        except (APIError, ValueError, KeyError, TypeError, OSError) as exc:
             self.fail(exc)
 
     def _stream_import(self, plan):
@@ -389,6 +460,20 @@ class Handler(BaseHTTPRequestHandler):
         def send(event):
             self.wfile.write((json.dumps(event,ensure_ascii=False)+'\n').encode('utf-8'))
             self.wfile.flush()
+        def review_properties(group):
+            pending={'id':str(uuid.uuid4()),'group':group,'ready':threading.Event()}
+            with LOCK:job['property_review']=pending
+            try:
+                send({'event':'property-review','review_id':pending['id'],**group})
+                ticks=0
+                while not pending['ready'].wait(.2):
+                    check();ticks+=1
+                    # Detect a closed browser while waiting, without API calls.
+                    if ticks%50==0:send({'event':'awaiting-property-review'})
+                check()
+                return pending['choices']
+            finally:
+                with LOCK:job.pop('property_review',None)
         try:
             self._headers('application/x-ndjson; charset=utf-8')
             s=STATE['settings']
@@ -399,11 +484,12 @@ class Handler(BaseHTTPRequestHandler):
                 health=local_get(target.port,'/v1/health',timeout=5)
                 journal=ImportJournal(CONFIG_DIR/'imports.sqlite3',sid,health.get('account'))
                 engine=Engine(source,target,inventory,plan,journal=journal,check=check,
-                              progress=lambda message:send({'event':'message','message':message}))
-                for event in engine.run():
-                    if event.get('event')=='summary':
-                        report={k:v for k,v in event.items() if k!='event'}
-                    send(event)
+                              progress=lambda message:send({'event':'message','message':message}),review_properties=review_properties)
+                with cancellable_io(engine.check, on_error=getattr(engine, 'note_io_error', None)):
+                    for event in engine.run():
+                        if event.get('event')=='summary':
+                            report={k:v for k,v in event.items() if k!='event'}
+                        send(event)
         except (APIError, ValueError, KeyError, TypeError, OSError) as exc:
             if engine is not None:
                 for result in engine.results.values():
@@ -431,9 +517,7 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     STATE['latest_report']=report
                 try:
-                    d=CONFIG_DIR/'reports';d.mkdir(parents=True,exist_ok=True)
-                    path=d/('import-'+__import__('datetime').datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.json')
-                    path.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+                    save_report_file('import-'+__import__('datetime').datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.json',report)
                 except OSError:
                     pass
             IMPORT_LOCK.release()
@@ -455,7 +539,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
             return
-        except (APIError, ValueError, KeyError, TypeError) as exc:
+        except (APIError, ValueError, KeyError, TypeError, OSError) as exc:
             try:
                 self.wfile.write((json.dumps({'error':str(exc)}, ensure_ascii=False)+'\n').encode('utf-8'))
                 self.wfile.flush()

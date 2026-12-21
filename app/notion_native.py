@@ -1,7 +1,8 @@
 """Native desktop envelopes and references, checked against the installed client.
 
 The HTTP Markdown bridge alone does not describe these client-owned formats.
-TOCs are static block links; synced blocks remain shared inside Anytwo only.
+TOCs are native dynamic blocks; nested source TOCs move to page level because
+the desktop extension declares top-level placement. Synced blocks stay in Anytwo.
 """
 import hashlib
 import json
@@ -23,6 +24,11 @@ def envelope(kind,instance,data,body):
     opening=json.dumps(header,ensure_ascii=False,separators=(',',':')).replace('--',r'\u002d\u002d')
     closing=json.dumps({'instance':instance},separators=(',',':'))
     return '<!-- any:block '+opening+' -->\n\n'+body+'\n\n<!-- /any:block '+closing+' -->'
+
+
+def native_toc(page, block):
+    """The native TOC discovers headings and their levels in the destination page."""
+    return envelope('table-of-contents', instance_id(page, block), {}, '')
 
 
 def caption_text(value):
@@ -159,7 +165,7 @@ def finalise(engine):
             else:engine.issues(page).add('Identifiant du bloc synchronisé original non résolu')
     for page,target_rows in rows.items():
         plan=engine.content_plans[page];used=set();links=[]
-        for heading in plan['headings']:
+        for heading in plan['headings'] if plan['tocs'] else []:
             matches=[r for r in target_rows if r['id'] not in used and r.get('type')=='heading'
                      and r.get('text')==heading['text'] and r.get('style',{}).get('level',1)==heading['level']]
             if not matches:

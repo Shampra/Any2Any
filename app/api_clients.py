@@ -19,22 +19,40 @@ from typing import Any
 
 
 class APIError(Exception):
-    def __init__(self, message: str, status: int = 0):
+    def __init__(self, message: str, status: int = 0, *, not_sent: bool = False):
         super().__init__(message)
         self.status = status
+        # True only when the request provably never reached the local engine.
+        self.not_sent = not_sent
+
+
+def connection_refused(exc) -> bool:
+    """A refused loopback connection carried no request: the outcome is known."""
+    return isinstance(getattr(exc, 'reason', exc), ConnectionRefusedError)
 
 
 _IO_CONTEXT = threading.local()
 
 
 @contextmanager
-def cancellable_io(check):
+def cancellable_io(check, *, on_error=None):
     previous = getattr(_IO_CONTEXT, 'check', None)
+    previous_error = getattr(_IO_CONTEXT, 'on_error', None)
     _IO_CONTEXT.check = check
+    if on_error is not None:
+        _IO_CONTEXT.on_error = on_error
     try:
         yield
     finally:
         _IO_CONTEXT.check = previous
+        _IO_CONTEXT.on_error = previous_error
+
+
+def observe_io_error(error, port):
+    observer = getattr(_IO_CONTEXT, 'on_error', None)
+    if observer:
+        observer(error, port)
+    return error
 
 
 def check_io():
@@ -71,7 +89,7 @@ def local_get(port: int, path: str, *, method='GET', body: dict | None = None,
             pass
         raise APIError(f'HTTP {exc.code} : {snippet}', exc.code) from exc
     except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError, OSError) as exc:
-        raise APIError(f'Connexion impossible : {exc}') from exc
+        raise observe_io_error(APIError(f'Connexion impossible : {exc}', not_sent=connection_refused(exc)), port) from exc
     except (UnicodeDecodeError, ValueError) as exc:
         raise APIError('Réponse non JSON : adresse ou port incorrect.') from exc
 
@@ -387,7 +405,7 @@ def local_binary(port, path, *, method='GET', data=None, content_type=None,
     except urllib.error.HTTPError as exc:
         raise APIError(f'HTTP {exc.code} pour le fichier : {exc.read(200).decode("utf8", "replace")}', exc.code) from exc
     except (urllib.error.URLError, socket.timeout, TimeoutError, OSError) as exc:
-        raise APIError(f'Transfert de fichier impossible : {exc}') from exc
+        raise observe_io_error(APIError(f'Transfert de fichier impossible : {exc}', not_sent=connection_refused(exc)), port) from exc
 
 
 def anytype_property_definitions(api: Anytype, space_id: str) -> dict:

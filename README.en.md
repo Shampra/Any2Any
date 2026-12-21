@@ -65,6 +65,8 @@ Use `demo.bat` (Windows), `Any2Any.command --demo` (macOS) or `python app/server
 
 The interface listens on `127.0.0.1`, starting at port `8766`. On Windows, settings are stored in `%APPDATA%/any2any`; remembered credentials use Windows DPAPI. The first launch can reuse saved development credentials without changing the old profiles. Typical destination/source API ports are `31310` for Anytwo and `31009` for Anytype.
 
+Remembering Anytype authorization is optional: protected by Windows and enabled by default on Windows; disabled by default on other systems, where opting in saves the key as plain text in the profile. The report and settings offer journal and SQLite companion-file deletion after confirmation. This keeps Anytwo documents, reports and authorizations, but loses the mappings used for resuming and preventing duplicates.
+
 ## Known limitations
 
 **Features without a supported equivalent in Anytwo**
@@ -72,6 +74,7 @@ The interface listens on `127.0.0.1`, starting at port `8766`. On Windows, setti
 - Text, background, block, cell and callout colours — 🔵 Anytype · ⚫ Notion.
 - Text alignment within blocks and cells — 🔵 Anytype · ⚫ Notion.
 - Views inside callouts or block columns — 🔵 Anytype · ⚫ Notion.
+- Nested table of contents: moved after its enclosing block to remain functional — 🔵 Anytype · ⚫ Notion.
 - File and image properties — 🔵 Anytype.
 - Graph and Calendar views — 🔵 Anytype.
 - Live-formula, button, rich-text and file/media properties — ⚫ Notion.
@@ -91,15 +94,12 @@ The interface listens on `127.0.0.1`, starting at port `8766`. On Windows, setti
 **Importer or API limitations**
 
 - Some dynamic filters, custom sorts and relation restrictions cannot be mapped — 🔵 Anytype · ⚫ Notion.
-- Nested tables of contents: static links; native conversion incomplete — 🔵 Anytype.
-- Tables of contents: static links; native conversion not yet implemented — ⚫ Notion.
 - Mini-apps and bookmark properties not imported; built-in widgets skipped — 🔵 Anytype.
 - Original system creation/modification timestamps not restored — 🔵 Anytype.
 - History and sidebar not imported; wiki import under investigation — ⚫ Notion.
-- Simulation limited to 5,000 objects — 🔵 Anytype.
 - Files limited to 100 MiB — 🔵 Anytype · ⚫ Notion.
 - No continuous synchronization or global rollback — 🔵 Anytype · ⚫ Notion.
-- Resumption: older imports not associated automatically; uncertain creations can block progress — 🔵 Anytype.
+- Resumption: older imports not associated automatically; ambiguous or unverifiable cases require manual checks — 🔵 Anytype.
 - No persistent write resumption — ⚫ Notion.
 
 ## About the project

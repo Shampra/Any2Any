@@ -231,6 +231,7 @@ window.NotionSource=(()=>{
         for(const message of [...(report.errors||[]),...(report.warnings||[])])paragraph(root,message);
         for(const object of report.objects||[]){const details=document.createElement('details');paragraph(details,object.name+' · '+object.status,'summary');for(const message of [...object.issues,...object.errors])paragraph(details,message);if(object.target_id){const a=paragraph(details,'Ouvrir dans Anytwo','a');a.href='any://o/'+report.target_space+'/'+object.target_id;}root.append(details);}
         downloadReport(root,report);
+        window.Any2AnyPrivacy?.append(root,report);
       }
       if(status.state!=='done')throw Error(status.message);
       write('notion-status','Import terminé. Consultez le bilan.');write('notion-analysis-stage','Import terminé. Consultez le bilan des adaptations.');

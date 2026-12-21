@@ -1,5 +1,36 @@
 # Changes / Modifications
 
+## 0.11.1 — 2026-12-21 — Migration recovery, privacy and property matching
+
+### English
+
+- Review property reuse once per existing destination collection, with global choices, safe explicit mappings and separate creation for unchecked matches.
+
+- Preserve original Anytype property names for homonyms and track distinct source identities without adding automatic suffixes.
+
+- Add an explicit Anytype authorization storage preference, private profile files from creation, and confirmed resume-data cleanup in reports/settings; retain Anytwo documents, reports and authorizations and block cleanup during imports.
+
+- Import root Notion tables of contents as native dynamic Anytwo blocks, including every heading level. Move a nested TOC after its enclosing block to preserve native functionality when top-level placement is required.
+- Stop Anytype imports on refused Anytwo connections without leaving uncertain intents for requests that were never sent; retain conservative treatment of timeouts.
+- List unresolved creations in the displayed/JSON report, including pending space creations. Recover one verified empty page/view host after a lost reply; retry once immediately after a complete empty search. Keep ambiguous or unverifiable outcomes unresolved.
+- Remove the 5,000-object simulation ceiling and improve queue bookkeeping.
+- Bundle the official Anytype symbol locally, restrict browser resources with CSP and validate loopback Host headers while preserving Origin checks.
+
+### Français
+
+- Valider la réutilisation des propriétés une fois par collection cible existante, avec choix globaux, correspondances explicites et création distincte pour les cases décochées.
+
+- Conserver les noms Anytype des propriétés homonymes et leurs identités distinctes sans ajouter de suffixe automatique.
+
+- Ajouter le choix explicite de mémorisation Anytype, protéger les fichiers privés dès leur création et proposer le nettoyage confirmé des données de reprise dans le bilan/les paramètres ; conserver les documents Anytwo, bilans et autorisations et bloquer le nettoyage pendant un import.
+
+- Importer les sommaires Notion à la racine comme blocs natifs dynamiques Anytwo, avec tous les niveaux de titres. Déplacer un sommaire imbriqué après son bloc englobant pour conserver le composant natif fonctionnel lorsque le client impose un emplacement à la racine.
+- Arrêter l’import Anytype sur refus de connexion Anytwo sans laisser d’intention incertaine pour une requête non envoyée ; préserver le traitement prudent des délais dépassés.
+- Lister les créations incertaines dans le bilan affiché/JSON, y compris les espaces. Retrouver la page ou le support de vues vide après une réponse perdue ; réessayer une fois immédiatement si la recherche complète ne trouve rien. Conserver les cas ambigus ou non vérifiables à contrôler.
+- Supprimer le plafond de simulation à 5 000 objets et améliorer la gestion de la file d’attente.
+- Inclure le symbole officiel Anytype localement, restreindre les ressources du navigateur par CSP et vérifier les hôtes de bouclage tout en conservant le contrôle d’origine.
+
+
 ## 0.11.0 — 2026-12-18 — Persistent resume, import fidelity and translations
 
 ### English

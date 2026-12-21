@@ -30,7 +30,7 @@ File/image properties become content at the top of the page, under their label, 
 
 Templates of the imported types and those referenced by collection views become native Anytwo templates. Their content, icon and properties are taken over. The active view's default takes priority over the type default. Conflicting defaults and differences with an existing target default are reported.
 
-Top-level tables of contents use the native dynamic block when the Anytwo version allows it. Nested tables of contents use static links to the real heading identifiers.
+Top-level tables of contents use the native dynamic block when the Anytwo version allows it. Nested tables of contents move after their enclosing block to preserve the native dynamic component; the report flags the relocation.
 
 ## Views and widgets
 
@@ -46,7 +46,7 @@ Chats and discussions are excluded from ordinary imports. The chat archive optio
 
 Some features are absent from Anytwo or have a different model. This concerns text, background, block, cell and callout colours, types, local/global property scope, file/image properties, enriched bookmarks, discussions, mini-apps and the Graph/Calendar layouts. Alignment and some block compositions are not preserved. Relative dates, custom sorts, out-of-scope relation restrictions and other non-transferable conditions are reported.
 
-Anytype imports no longer have a fixed 500-object ceiling. “Stop and resume later” requests a server-side stop between operations; an already submitted request completes before its result is checkpointed. Relaunching into the same space reuses known identities even after the application restarts. The 100 MiB per-file limit remains. Simulation is read-only. Resumption is neither continuous synchronization nor global undo.
+Anytype imports no longer have a fixed 500-object ceiling. “Stop and resume later” requests a server-side stop between operations; an already submitted request completes before its result is checkpointed. Relaunching into the same space reuses known identities even after the application restarts. The 100 MiB per-file limit remains. Simulation is read-only and has no fixed object ceiling. Resumption is neither continuous synchronization nor global undo.
 
 The JSON report contains the source/target mappings, the views, the archived settings, the file transfers, the adaptations and the errors. It may contain source content. It is saved in the active profile.
 
@@ -63,3 +63,13 @@ Before rewriting a known page, the importer compares its content and properties 
 The creation API has no documented idempotency key. If a creation response is lost, the importer retains an uncertain intent and refuses to blindly create another copy. This case requires destination verification. Imports predating this journal are not associated automatically, and deleting the journal loses the identities.
 
 The journal contains source and destination content snapshots, but no connection tokens. It remains private and outside distributed archives. Back up the profile while the application is closed to include any SQLite sidecar files. Notion resumption remains separate and is not extended by this change.
+
+Creations with uncertain outcomes are listed in `resume.uncertain` and the displayed report, including unresolved space creations. For pages and view hosts, a complete lookup can find a recent empty creation matching the original request. One unchanged match is recorded and the import continues. No result authorizes one immediate retry per creation call, without an extra waiting period. Failed or incomplete lookups and modified or multiple candidates remain unresolved. Spaces, collections, properties and files do not receive this new automatic recovery. An Anytwo connection refusal stops the batch and leaves no uncertain intent for a request that was not sent; a timeout remains uncertain.
+
+The interface loads resources locally, including the Anytype logo. A content security policy restricts resources to the same origin; the server rejects hostnames other than its loopback addresses with the correct port. The existing origin check remains active.
+
+## Local privacy and explicit cleanup
+
+The Anytype remembering preference applies to pairing and manual keys. Existing profiles keep their preference. Settings, reports and journal files are private from creation (directories 700 and files 600 on POSIX; inherited profile permissions on Windows). Protection failures stop the write.
+
+Reports and settings offer deletion of the Anytype journal and SQLite companion files for all imports in the active profile. Nothing is deleted automatically; confirmation is required, with an incomplete-import warning. Reports, authorizations and Anytwo documents are retained. Resume mappings are lost, so a later import can create duplicates. Cleanup is refused during imports, including imports in another instance. The lock file is retained to keep a reliable shared lock.

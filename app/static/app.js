@@ -110,33 +110,35 @@ async function loadConfig(){
   label('app-version',c.version?'v'+c.version:'');
   label('demo-badge','Mode démo');hidden('demo-badge',!c.demo);
   $('anytype-port').value=c.anytype_port||31009;
+  $('anytype-remember').checked=!!c.anytype_remember;
+  label('anytype-remember-hint',c.secure_storage?'La clé mémorisée est protégée par Windows pour votre compte utilisateur.':'Sur ce système, cocher cette option enregistre la clé en clair dans votre profil. Sinon, elle reste en mémoire pour cette session seulement.');
   $('anytwo-port').value=c.anytwo_port||31310;updateImportButton();
 }
 async function saveAndCheck(){
   try{
-    let body={anytwo_port:$('anytwo-port').value.trim()||null,anytype_port:Number($('anytype-port').value)||31009};
+    let body={anytype_remember:$('anytype-remember').checked,anytwo_port:$('anytwo-port').value.trim()||null,anytype_port:Number($('anytype-port').value)||31009};
     let key=$('anytype-key').value.trim();if(key)body.anytype_key=key;
     await post('/api/config',body);await runChecks();
   }catch(e){toast('Configuration : '+e.message);}
 }
 async function pairStart(){
-  const win=window.open('/pair.html?port='+encodeURIComponent($('anytype-port').value || '31009'),'anytype-auth','popup,width=450,height=610,resizable=yes,scrollbars=yes');
-  if(win){win.focus();return;}
-  // If pop-ups are blocked, retain the inline authorization flow.
+  const win=window.open('about:blank','anytype-auth','popup,width=450,height=610,resizable=yes,scrollbars=yes');
   try{
-    await post('/api/config',{anytype_port:Number($('anytype-port').value)||31009});
+    await post('/api/config',{anytype_port:Number($('anytype-port').value)||31009,anytype_remember:$('anytype-remember').checked});
+    if(win){win.location.href='/pair.html?port='+encodeURIComponent($('anytype-port').value||'31009');win.focus();return;}
     const data=await post('/api/pair/start',{});
     S.challengeId=data.challenge_id;
     if(!S.challengeId)throw Error('Challenge absent dans la réponse Anytype.');
     hidden('pair-code-area',false);
     toast('La fenêtre séparée a été bloquée : le code peut être saisi ici après avoir quitté Anytype (Alt+Tab).');
-  }catch(e){toast('Appairage : '+e.message);}
+  }catch(e){if(win)win.close();toast('Appairage : '+e.message);}
 }
 async function pairFinish(){try{
   const code=$('pair-code').value.trim();
   if(!/^\d{4}$/.test(code))throw Error('Saisissez le code à quatre chiffres.');
-  await post('/api/pair/finish',{challenge_id:S.challengeId,code});
-  hidden('pair-code-area',true);toast('Autorisation Anytype enregistrée.');await runChecks();
+  await post('/api/config',{anytype_remember:$('anytype-remember').checked});
+  const result=await post('/api/pair/finish',{challenge_id:S.challengeId,code});
+  hidden('pair-code-area',true);toast(result.remembered?'Autorisation Anytype enregistrée.':'Autorisation Anytype valable pour cette session seulement.');await runChecks();
 }catch(e){toast('Code Anytype : '+e.message);}}
 async function loadSpaces(){
   const data=await request('/api/spaces');
@@ -478,6 +480,15 @@ function renderFinalReport(report){
   for(const message of report.errors||[]){
     const e=document.createElement('p');e.className='report-error';e.textContent='Erreur générale : '+message;root.append(e);
   }
+  if((report.resume?.uncertain||[]).length){
+    const box=document.createElement('div');box.className='report-warning-box';
+    const title=document.createElement('strong');title.textContent='Créations au résultat incertain';box.append(title);
+    const hint=document.createElement('p');hint.textContent='Vérifiez ces éléments dans Anytwo avant de reprendre. Les cas ambigus ou non vérifiables ne sont pas recréés automatiquement.';box.append(hint);
+    for(const [kind,key] of report.resume.uncertain){
+      const line=document.createElement('p');line.className='source-text';line.textContent=kind+' / '+key;box.append(line);
+    }
+    root.append(box);
+  }
   for(const col of report.collections||[]){
     if(!(col.issues||[]).length)continue;
     const line=document.createElement('p');line.className='report-issue';
@@ -510,6 +521,7 @@ function renderFinalReport(report){
     for(const error of item.errors||[]){const p=document.createElement('p');p.className='report-error';const text=document.createElement('span');text.textContent=error;p.append(document.createTextNode('Erreur : '),text);el.append(p);}
     root.append(el);
   }
+  window.Any2AnyPrivacy?.append(root,report);
   hidden('export-report',false);
 }
 async function startImport(){
@@ -536,6 +548,11 @@ async function startImport(){
       const parts=buf.split('\n');buf=parts.pop();
       for(const line of parts){if(!line.trim())continue;const evt=JSON.parse(line);
         if(evt.event==='started')S.importJob=evt.request_id;
+        else if(evt.event==='property-review'){
+          label('log-status','Import en pause : validez les correspondances des propriétés.');
+          await window.Any2AnyPropertyMatching.show(evt,S.importJob);
+          label('log-status','Import en cours · arrêt et reprise disponibles.');
+        }
         else if(evt.event==='message')appendLog(evt.message);
         else if(evt.event==='object')appendLog(`${evt.name} — ${evt.status==='imported'?'importé':evt.status==='partial'?'partiel':'échec'} · ${evt.issues.length} adaptation(s), ${evt.errors.length} erreur(s)`);
         else if(evt.event==='summary'){renderFinalReport(evt);hadEnd=true;}
@@ -547,7 +564,7 @@ async function startImport(){
     else label('log-status','Import interrompu · modifications partielles possibles.');
   }catch(e){if(e.name==='AbortError')appendLog('! Connexion au journal interrompue : des écritures ont pu être réalisées.');
     else appendLog('! '+e.message);label('log-status','Import interrompu : vérifiez Anytwo avant de recommencer.');
-  }finally{S.importRunning=false;S.importJob=null;S.simulation=null;label('stop-log','Fermer');$('stop-log').disabled=false;updateImportButton();$('test-btn').disabled=false;await refreshData({afterImport:true});}
+  }finally{await window.Any2AnyPrivacy?.refresh();S.importRunning=false;S.importJob=null;S.simulation=null;label('stop-log','Fermer');$('stop-log').disabled=false;updateImportButton();$('test-btn').disabled=false;await refreshData({afterImport:true});}
 }
 function appendLog(message){
   const el=document.createElement('div');el.className='log-line '+(message.includes('!')?'warning':message.startsWith('→')?'info':'');
@@ -596,6 +613,7 @@ async function closeLog(){
 }
 function openSettings(){
   if(S.config.source_kind==='notion'){window.NotionSource.openSettings();return;}
+  const data=$('local-data-settings');data.replaceChildren();window.Any2AnyPrivacy?.append(data,{}, {always:true});
   S.settingsOpen=true;
   hidden('connection-overlay',false);hidden('connect-help',false);
   hidden('anytwo-settings',false);hidden('anytype-settings',false);

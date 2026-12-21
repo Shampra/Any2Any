@@ -32,7 +32,7 @@ def safe_url(value):
 
 class Content:
     def __init__(self,engine,source_id):
-        self.e=engine;self.source_id=source_id;self.issues=engine.issues(source_id);self.seen=set()
+        self.e=engine;self.source_id=source_id;self.issues=engine.issues(source_id);self.seen=set();self.depth=-1;self.promoted_tocs=[]
         if not hasattr(engine,'content_plans'):engine.content_plans={}
         self.plan=engine.content_plans.setdefault(source_id,{'headings':[],'tocs':[],'synced':[]})
 
@@ -83,6 +83,13 @@ class Content:
         return self.e.blocks.get(block['id'],[]) if block.get('has_children') else []
 
     def render(self,blocks):
+        self.depth += 1
+        try:
+            return self._render(blocks)
+        finally:
+            self.depth -= 1
+
+    def _render(self,blocks):
         parts=[];blanks=0
         for block in blocks:
             self.e.check()
@@ -159,8 +166,14 @@ class Content:
             elif typ=='equation':fragment='$$\n'+data.get('expression','')+'\n$$'
             elif typ=='divider':fragment='---'
             elif typ=='table_of_contents':
-                from notion_native import marker
-                fragment=marker('toc',self.source_id,block['id']);self.plan['tocs'].append(fragment)
+                from notion_native import marker, native_toc
+                if getattr(self.e, 'destination_version', ()) >= (0, 4, 1):
+                    fragment=native_toc(self.e.mapping[self.source_id], block['id'])
+                    if self.depth > 0:
+                        self.promoted_tocs.append(fragment);fragment=''
+                        self.issues.add('Sommaire déplacé après son bloc englobant pour conserver le composant natif dynamique Anytwo')
+                else:
+                    fragment=marker('toc',self.source_id,block['id']);self.plan['tocs'].append(fragment)
             elif typ=='breadcrumb':
                 self.issues.add('Fil d’Ariane source non recréé');fragment=''
             elif typ in ('paragraph','heading_1','heading_2','heading_3','bulleted_list_item','numbered_list_item','to_do','quote','column'):
@@ -176,6 +189,10 @@ class Content:
                 self.e.results[self.source_id].setdefault('unconverted_blocks',[]).append({'id':block['id'],'type':typ,'source':data})
                 if children:fragment+='\n\n'+self.render(children)
             self.seen.remove(block['id'])
-            if not fragment:continue
-            parts.append(('\n'*(2+blanks) if parts else '\n'*blanks)+fragment);blanks=0
+            if fragment:
+                parts.append(('\n'*(2+blanks) if parts else '\n'*blanks)+fragment);blanks=0
+            if self.depth == 0 and self.promoted_tocs:
+                for promoted in self.promoted_tocs:
+                    parts.append(('\n'*(2+blanks) if parts else '\n'*blanks)+promoted);blanks=0
+                self.promoted_tocs.clear()
         return ''.join(parts)+'\n'*blanks

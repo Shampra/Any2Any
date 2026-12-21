@@ -669,6 +669,23 @@ def bookmark_block_title(block, names, fallback):
     return fallback
 
 
+def promote_nested_tocs(blocks, issues):
+    """Place native TOCs after the enclosing root block without flattening its content."""
+    result=[];pending=[]
+    for block in blocks:
+        if not isinstance(block,dict):
+            result.append(block);continue
+        depth=block_depth(block)
+        if depth == 0 and pending:
+            result.extend(pending);pending=[]
+        if depth > 0 and block.get('type') in ('table_of_contents','tableOfContents'):
+            pending.append({**block,'indent':0})
+            issues.add('Sommaire déplacé après son bloc englobant pour conserver le composant natif dynamique Anytwo')
+        else:
+            result.append(block)
+    return result+pending
+
+
 def render_blocks(doc, mapping, sid, names, files_allowed, file_import, issues, rich_mode=True, native_embeds=None, keep_underline=False):
     blocks = doc.get('blocks') or []
     if not isinstance(blocks, list):
@@ -967,8 +984,10 @@ def declared_column_shape(spec):
 
 
 class Engine(ResumeSupport):
-    def __init__(self, source, target, inventory, plan, *, journal=None, check=lambda:None, progress=lambda message:None):
+    def __init__(self, source, target, inventory, plan, *, journal=None, check=lambda:None, progress=lambda message:None, review_properties=None):
         self.source=source; self.target=target; self.inv=inventory; self.plan=plan
+        self.review_properties=review_properties
+        self._property_choices={}
         self.sid = plan['source_space']['id']
         self.dest_sid = None
         self.col_cache={}; self.prop_cache={}; self.upload_cache={}; self.mapping={}; self.property_owner={}
@@ -995,6 +1014,7 @@ class Engine(ResumeSupport):
         self.init_resume(journal, check, progress)
 
     def finish_report(self, status=None, error=None):
+        self.update_uncertain_report()
         counters=Counter(r['status'] for r in self.results.values())
         issues=Counter(issue for r in self.results.values() for issue in r['issues'])
         issues.update(issue for cr in self.collection_reports for issue in cr['issues'])
@@ -1185,8 +1205,9 @@ class Engine(ResumeSupport):
         current = list_columns(self.target, self.dest_sid, cid)
         journal=getattr(self,'journal',None)
         identity=json.dumps([cid,source_key]) if source_key else None
-        known=getattr(self,'_column_ids',{})
-        saved_column=known.get(identity) if journal and identity else None
+        known=getattr(self,'_column_ids',None)
+        if known is None:self._column_ids=known={}
+        saved_column=known.get(identity) if identity else None
         if saved_column:
             column=next((p for p in current if p['id']==saved_column['target']),None)
             if column is None:raise APIError('Propriété cible supprimée depuis l’import : aucune propriété de remplacement créée automatiquement')
@@ -1194,8 +1215,17 @@ class Engine(ResumeSupport):
                 raise APIError('Format de propriété cible modifié depuis l’import : valeur conservée sans écrasement')
             self.prop_cache[key]=(str(column['id']),column.get('xFormat') or form)
             return self.prop_cache[key]
+        choices=getattr(self,'_property_choices',{}).get(cid)
+        from property_matching import identity as choice_identity, compatible, suffix
+        choice_key=choice_identity(source_key,name,kind,form)
+        chosen=choices.get(choice_key) if choices is not None else None
+        if chosen is not None:
+            candidate=next((p for p in current if str(p['id'])==chosen),None)
+            if candidate is None or str(candidate.get('name') or '').casefold()!=name.casefold() or not compatible(kind,form,candidate):
+                raise APIError('La propriété cible choisie a changé : vérifiez les correspondances avant de reprendre.')
         for p in current:
-            if journal and identity and any(row['owner']==cid and row['target']==p['id'] and other!=identity
+            if choices is not None and str(p['id'])!=chosen:continue
+            if identity and any(row['owner']==cid and row['target']==p['id'] and other!=identity
                                             for other,row in known.items()):continue
             if str(p.get('name') or '').casefold()==name.casefold() and p.get('kind')==kind and (not p.get('xFormat') or p.get('xFormat',{}).get('type')==form.get('type')):
                 existing_form=p.get('xFormat') or form
@@ -1206,18 +1236,19 @@ class Engine(ResumeSupport):
                     if same and option.get('color') and same.get('color')!=option['color']:
                         issues.add(f'Couleur différente pour « {option["name"]} » dans la propriété existante « {name} » : conservée')
                 self.prop_cache[key]=(str(p['id']),existing_form)
-                if journal and identity:
+                if identity:
                     known[identity]={'owner':cid,'source':source_key,'target':str(p['id'])}
-                    journal.put('columns',identity,known[identity])
+                    if journal:journal.put('columns',identity,known[identity])
                 return self.prop_cache[key]
-        if any(str(p.get('name') or '').casefold()==name.casefold() for p in current):
-            issues.add(f'Propriété « {name} » : même nom mais format différent dans la collection cible')
-            name += ' (Anytype)'
+        # Explicitly declined matches in an existing collection need a distinct
+        # label; newly created collections retain all original homonyms.
+        if choices is not None:name=suffix(name,current)
+        # Display names are source data, not identities: homonyms stay unchanged.
         operation=lambda:add_column(self.target,self.dest_sid,cid,name,slug(name,(cid,name,fmt,source_key)),kind,form)
         pid=self.create_once('columns',identity,operation) if journal and identity else operation()
-        if journal and identity:
+        if identity:
             known[identity]={'owner':cid,'source':source_key,'target':pid}
-            journal.put('columns',identity,known[identity])
+            if journal:journal.put('columns',identity,known[identity])
         # Track the exact source identity so cleanup can never match a label.
         if source_key:
             self.created_columns.append({'source_key':source_key,'collection_id':cid,
@@ -1443,7 +1474,8 @@ class Engine(ResumeSupport):
                     view_id=self.view_hosts.get(target_id)
                     if view_id is None:
                         root=self.create_once('view-hosts', target_id, lambda:target_write(self.target,f'/spaces/{_segment(self.dest_sid)}/objects',{
-                            'type':'dataview','initialProperties':{'dataview':{'host':target_id}}}))
+                            'type':'dataview','initialProperties':{'dataview':{'host':target_id}}}),
+                            request={'type':'dataview','host':target_id})
                         view_id=root.get('objectId')
                     if not view_id:raise APIError('Objet de vues créé sans identifiant')
                     modify_records(self.target,self.dest_sid,view_id,'dataviews',[
@@ -1701,13 +1733,16 @@ class Engine(ResumeSupport):
                     pass
                 elif template:
                     from anytwo_backend import create_template
-                    self.mapping[oid]=self.create_once('objects', oid, lambda:create_template(self.target,self.dest_sid,obj['name'],cols,emoji=emoji or None))
+                    self.mapping[oid]=self.create_once('objects', oid, lambda:create_template(self.target,self.dest_sid,obj['name'],cols,emoji=emoji or None),
+                                                       request=self.page_creation_request(obj['name'],cols,emoji,template=True))
                 elif emoji:
                     self.mapping[oid]=self.create_once('objects', oid, lambda:create_object(self.target,self.dest_sid,obj['name'],cols,
-                                                    emoji=emoji,icon_warnings=icon_warnings))
+                                                    emoji=emoji,icon_warnings=icon_warnings),
+                                                       request=self.page_creation_request(obj['name'],cols,emoji))
                     self.results[oid]['issues'].update(icon_warnings)
                 else:
-                    self.mapping[oid]=self.create_once('objects', oid, lambda:create_object(self.target,self.dest_sid,obj['name'],cols))
+                    self.mapping[oid]=self.create_once('objects', oid, lambda:create_object(self.target,self.dest_sid,obj['name'],cols),
+                                                       request=self.page_creation_request(obj['name'],cols))
                 self.memberships[oid]=set(cols)
                 self.results[oid]['target_id']=self.mapping[oid]
                 self.results[oid]['status']='created'
@@ -1732,6 +1767,8 @@ class Engine(ResumeSupport):
             except APIError as exc:
                 self.results[oid]['status']='error';self.results[oid]['errors'].append(str(exc))
                 yield self.emit('message',message=f'! Création impossible « {obj["name"]} » : {exc}')
+        from property_matching import review
+        review(self,entries,docs,member_cols,metadata)
         # Define all source type columns, including empty ones, before writing values.
         for typkey,defs in self.type_defs.items():
             defined_owners=set()
@@ -1901,18 +1938,12 @@ class Engine(ResumeSupport):
             self.resolve_file_links(doc.get('blocks') or [])
             issues=r['issues']
             self.convert_property_blocks(doc,oid,issues)
-            toc_tokens = set()
             if self.destination_version >= (0, 4, 1):
-                from notion_native import marker, replace_toc_markers, envelope
+                from notion_native import native_toc
+                doc['blocks']=promote_nested_tocs(doc.get('blocks') or [],issues)
                 for index, block in enumerate(doc.get('blocks') or []):
                     if isinstance(block, dict) and block.get('type') in ('table_of_contents','tableOfContents'):
-                        token = marker('toc', oid, str(block.get('id') or index))
-                        if block_depth(block) == 0:
-                            block.update(type='any2any_toc', markdown=envelope(
-                                'table-of-contents', instance_id(oid, str(block.get('id') or index)), {}, ''))
-                        else:
-                            toc_tokens.add(token)
-                            block.update(type='any2any_toc', marker=token)
+                        block.update(type='any2any_toc', markdown=native_toc(oid,str(block.get('id') or index)))
             cover=doc.get('cover')
             cover_line=''
             if isinstance(cover,dict) and cover.get('format')=='image' and cover.get('file'):
@@ -2012,11 +2043,6 @@ class Engine(ResumeSupport):
                             self.write_body(self.target,self.dest_sid,r['target_id'],notice('notice.content_failed'))
                         except APIError:
                             r['errors'].append('Impossible d’insérer le message de remplacement dans la page.')
-                if toc_tokens:
-                    try:
-                        replace_toc_markers(self.target,self.dest_sid,r['target_id'],toc_tokens,issues)
-                    except APIError as exc:
-                        issues.add('Sommaire non finalisé : '+str(exc))
             r['status'] = 'partial' if r['errors'] or r['issues'] else 'imported'
             self.checkpoint_page(oid)
             output={'name':r['name'],'source_id':oid,'target_id':r['target_id'],
@@ -2039,7 +2065,8 @@ class Engine(ResumeSupport):
             self._source_docs[oid]=deepcopy(history)
             self.report.setdefault('chat_archives',[]).append(history)
             try:
-                self.mapping[oid]=self.create_once('objects', oid, lambda:create_object(self.target,self.dest_sid,name,[]))
+                self.mapping[oid]=self.create_once('objects', oid, lambda:create_object(self.target,self.dest_sid,name,[]),
+                                                       request=self.page_creation_request(name,[]))
                 r['target_id']=self.mapping[oid]
                 self.prepare_page(oid)
                 if oid in self._skip:

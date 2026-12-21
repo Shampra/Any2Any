@@ -128,3 +128,16 @@
 .log-dialog .log-lines{flex:1 1 auto;height:auto;min-height:120px;max-height:none}
 .log-dialog .import-report{flex:0 1 auto;max-height:min(32vh,340px);margin:0 18px 6px}
 @media(max-height:640px){.log-dialog .log-lines{min-height:80px}.log-dialog .import-report{max-height:26vh}}
+
+/* One property-matching dialog for each pre-existing destination collection. */
+.property-matching-overlay{z-index:120}
+.property-matching-dialog{width:min(100%,850px);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;overflow:hidden}
+.property-matching-content{overflow:auto;padding:0 24px 20px;min-height:0}
+.property-matching-content p{font-size:13px;line-height:1.6}
+.property-matching-actions{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
+.property-matching-content table{width:100%;border-collapse:collapse;font-size:13px}
+.property-matching-content th,.property-matching-content td{padding:12px 8px;text-align:left;border-bottom:1px solid #e8eaf0;vertical-align:middle;overflow-wrap:anywhere}
+.property-matching-content small{display:block;color:#6b7280;margin-top:5px}
+.property-matching-content input[type=checkbox]{width:18px;height:18px}
+.property-matching-content select{max-width:100%;width:100%}
+.property-matching-dialog .log-head,.property-matching-dialog .dialog-footer{flex-shrink:0}
