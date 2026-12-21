@@ -2395,6 +2395,282 @@
     ": für künftige automatische Aktualisierungen vorgesehen, derzeit nicht verfügbar."
   ]
 });
+  Object.assign(messages, {
+  "Sommaire natif dynamique à la racine de la page, avec tous les niveaux de titres ; sommaire placé dans un bloc imbriqué adapté en liens statiques.": [
+    "Native dynamic table of contents at the page root, including all heading levels; a table of contents inside a nested block is adapted to static links.",
+    "Natives dynamisches Inhaltsverzeichnis auf Seitenebene mit allen Überschriftenebenen; ein Inhaltsverzeichnis innerhalb eines verschachtelten Blocks wird als statische Links übernommen."
+  ],
+  "Sommaire imbriqué : le bloc natif Anytwo exige un emplacement à la racine de la page ; liens statiques conservés": [
+    "Nested table of contents: the native Anytwo block requires placement at the page root; static links preserved",
+    "Verschachteltes Inhaltsverzeichnis: der native Anytwo-Block muss auf Seitenebene stehen; statische Links erhalten"
+  ],
+  "Anytwo ne répond plus sur son port local : import interrompu. Rouvrez Anytwo, puis relancez la même sélection vers le même espace pour reprendre sans doublons.": [
+    "Anytwo is no longer responding on its local port: import stopped. Reopen Anytwo, then run the same selection into the same space to resume without duplicates.",
+    "Anytwo antwortet nicht mehr auf seinem lokalen Port: Import gestoppt. Anytwo erneut öffnen und dieselbe Auswahl in denselben Bereich importieren, um ohne Duplikate fortzusetzen."
+  ],
+  "Hôte refusé.": [
+    "Host refused.",
+    "Host abgelehnt."
+  ],
+  "Créations au résultat incertain": [
+    "Creations with an uncertain result",
+    "Erstellungen mit unklarem Ergebnis"
+  ],
+  "Vérifiez ces éléments dans Anytwo avant de reprendre. Aucune nouvelle copie ne sera créée automatiquement.": [
+    "Check these items in Anytwo before resuming. No new copy will be created automatically.",
+    "Diese Elemente vor dem Fortsetzen in Anytwo prüfen. Es wird keine neue Kopie automatisch erstellt."
+  ]
+});
+  Object.assign(messages, {
+  "Sommaire déplacé après son bloc englobant pour conserver le composant natif dynamique Anytwo": [
+    "Table of contents moved after its enclosing block to preserve the native dynamic Anytwo component",
+    "Inhaltsverzeichnis hinter den umgebenden Block verschoben, um die native dynamische Anytwo-Komponente zu erhalten"
+  ],
+  "Sommaire natif dynamique avec tous les niveaux de titres ; déplacé après le bloc englobant si nécessaire.": [
+    "Native dynamic table of contents with all heading levels; moved after the enclosing block when needed.",
+    "Natives dynamisches Inhaltsverzeichnis mit allen Überschriftenebenen; bei Bedarf hinter den umgebenden Block verschoben."
+  ]
+});
+  Object.assign(messages, {
+  "Recherche de création incomplète : aucune nouvelle copie créée.": [
+    "Creation lookup incomplete: no new copy created.",
+    "Erstellungssuche unvollständig: keine neue Kopie erstellt."
+  ],
+  "Vérifiez ces éléments dans Anytwo avant de reprendre. Les cas ambigus ou non vérifiables ne sont pas recréés automatiquement.": [
+    "Check these items in Anytwo before resuming. Ambiguous or unverifiable cases are not recreated automatically.",
+    "Diese Elemente vor dem Fortsetzen in Anytwo prüfen. Mehrdeutige oder nicht prüfbare Fälle werden nicht automatisch neu erstellt."
+  ]
+});
+  Object.assign(templates, {
+  "Résultat de création incertain ({} / {}) : vérifiez la destination avant une nouvelle tentative.": [
+    "Uncertain creation result ({} / {}): check the destination before another attempt.",
+    "Unklares Erstellungsergebnis ({} / {}): Ziel vor einem weiteren Versuch prüfen."
+  ],
+  "Création retrouvée dans Anytwo : {}": [
+    "Creation found in Anytwo: {}",
+    "Erstellung in Anytwo gefunden: {}"
+  ],
+  "Recherche de création complète : aucun élément correspondant : {}": [
+    "Complete creation lookup: no matching item: {}",
+    "Vollständige Erstellungssuche: kein passendes Element: {}"
+  ],
+  "Nouvelle tentative de création : {}": [
+    "Retrying creation: {}",
+    "Erneuter Erstellungsversuch: {}"
+  ]
+});
+  Object.assign(messages, {
+  "Mémoriser l’autorisation Anytype sur cet ordinateur": [
+    "Remember Anytype authorization on this computer",
+    "Anytype-Zugriff auf diesem Computer speichern"
+  ],
+  "L’autorisation peut être limitée à cette session.": [
+    "Authorization can be limited to this session.",
+    "Die Berechtigung kann auf diese Sitzung beschränkt werden."
+  ],
+  "Une petite fenêtre de navigateur distincte vous aidera à saisir le code. L’autorisation peut être limitée à cette session.": [
+    "A separate small browser window will help you enter the code. Authorization can be limited to this session.",
+    "Ein separates kleines Browserfenster hilft bei der Codeeingabe. Die Berechtigung kann auf diese Sitzung beschränkt werden."
+  ],
+  "La clé mémorisée est protégée par Windows pour votre compte utilisateur.": [
+    "The saved key is protected by Windows for your user account.",
+    "Der gespeicherte Schlüssel wird von Windows für Ihr Benutzerkonto geschützt."
+  ],
+  "Sur ce système, cocher cette option enregistre la clé en clair dans votre profil. Sinon, elle reste en mémoire pour cette session seulement.": [
+    "On this system, selecting this option saves the key as plain text in your profile. Otherwise, it stays in memory for this session only.",
+    "Auf diesem System speichert diese Option den Schlüssel im Klartext in Ihrem Profil. Andernfalls bleibt er nur für diese Sitzung im Arbeitsspeicher."
+  ],
+  "Autorisation Anytype valable pour cette session seulement.": [
+    "Anytype authorization is valid for this session only.",
+    "Anytype-Berechtigung gilt nur für diese Sitzung."
+  ],
+  "Accès autorisé pour cette session seulement. Vous pouvez fermer cette fenêtre.": [
+    "Access authorized for this session only. You can close this window.",
+    "Zugriff nur für diese Sitzung erlaubt. Sie können dieses Fenster schließen."
+  ],
+  "Données de reprise Anytype": [
+    "Anytype resume data",
+    "Anytype-Fortsetzungsdaten"
+  ],
+  "Ce journal concerne tous les imports Anytype de ce profil, pas uniquement ce bilan.": [
+    "This journal covers all Anytype imports in this profile, not just this report.",
+    "Dieses Journal betrifft alle Anytype-Importe dieses Profils, nicht nur diesen Bericht."
+  ],
+  "Import incomplet ou incertain : gardez les données de reprise pour poursuivre sans recréer les éléments déjà importés.": [
+    "Incomplete or uncertain import: keep resume data to continue without recreating previously imported items.",
+    "Unvollständiger oder unklarer Import: Behalten Sie die Fortsetzungsdaten, um bereits importierte Elemente nicht erneut zu erstellen."
+  ],
+  "La suppression efface le journal et ses fichiers SQLite annexes. Les documents Anytwo, les bilans et les autorisations sont conservés. Un prochain import pourra créer des doublons.": [
+    "Deletion removes the journal and its SQLite companion files. Anytwo documents, reports and authorizations are kept. A later import may create duplicates.",
+    "Gelöscht werden das Journal und seine SQLite-Begleitdateien. Anytwo-Dokumente, Berichte und Berechtigungen bleiben erhalten. Ein späterer Import kann Duplikate erstellen."
+  ],
+  "Conservez ces données pour reprendre un import ou éviter les doublons lors des prochains imports.": [
+    "Keep this data to resume an import or avoid duplicates in later imports.",
+    "Behalten Sie diese Daten, um einen Import fortzusetzen oder Duplikate bei späteren Importen zu vermeiden."
+  ],
+  "Aucune donnée de reprise à supprimer.": [
+    "No resume data to delete.",
+    "Keine Fortsetzungsdaten zum Löschen vorhanden."
+  ],
+  "Nettoyage indisponible pendant un import.": [
+    "Cleanup is unavailable during an import.",
+    "Bereinigung während eines Imports nicht verfügbar."
+  ],
+  "Supprimer les données de reprise": [
+    "Delete resume data",
+    "Fortsetzungsdaten löschen"
+  ],
+  "Supprimer les données de reprise de tous les imports Anytype de ce profil ? Vous perdrez les correspondances utilisées pour reprendre et éviter les doublons. Les documents Anytwo, bilans et autorisations seront conservés.": [
+    "Delete resume data for all Anytype imports in this profile? The mappings used to resume and prevent duplicates will be lost. Anytwo documents, reports and authorizations will be kept.",
+    "Fortsetzungsdaten aller Anytype-Importe dieses Profils löschen? Die Zuordnungen zum Fortsetzen und Vermeiden von Duplikaten gehen verloren. Anytwo-Dokumente, Berichte und Berechtigungen bleiben erhalten."
+  ],
+  "Données de reprise supprimées. Les documents Anytwo, bilans et autorisations sont conservés.": [
+    "Resume data deleted. Anytwo documents, reports and authorizations are kept.",
+    "Fortsetzungsdaten gelöscht. Anytwo-Dokumente, Berichte und Berechtigungen bleiben erhalten."
+  ],
+  "Suppression refusée : fichier de reprise hors du profil actif.": [
+    "Deletion refused: resume file is outside the active profile.",
+    "Löschen verweigert: Fortsetzungsdatei liegt außerhalb des aktiven Profils."
+  ],
+  "Journal de reprise illisible ou non protégeable : aucune nouvelle copie créée.": [
+    "Resume journal cannot be read or protected: no new copy created.",
+    "Fortsetzungsjournal kann nicht gelesen oder geschützt werden: Keine neue Kopie erstellt."
+  ],
+  "Mémorisation sécurisée indisponible. Décochez la mémorisation pour utiliser la session seulement.": [
+    "Secure storage unavailable. Disable remembering to use this session only.",
+    "Sichere Speicherung nicht verfügbar. Deaktivieren Sie das Speichern, um nur diese Sitzung zu verwenden."
+  ],
+  "Choix de mémorisation invalide.": [
+    "Invalid storage preference.",
+    "Ungültige Speicheroption."
+  ],
+  "Suppression des données de reprise incomplète. Réessayez après avoir fermé les autres instances.": [
+    "Resume data deletion incomplete. Close other instances and try again.",
+    "Fortsetzungsdaten nicht vollständig gelöscht. Schließen Sie andere Instanzen und versuchen Sie es erneut."
+  ]
+});
+  Object.assign(messages, {
+  "Correspondances des propriétés": [
+    "Property matching",
+    "Eigenschaftszuordnung"
+  ],
+  "Les propriétés cochées seront réutilisées. Décochez une propriété pour en créer une nouvelle avec le suffixe (Anytype).": [
+    "Checked properties will be reused. Uncheck a property to create a new one with the suffix (Anytype).",
+    "Markierte Eigenschaften werden wiederverwendet. Entfernen Sie das Häkchen, um eine neue Eigenschaft mit dem Zusatz (Anytype) zu erstellen."
+  ],
+  "Les propriétés sans correspondance seront créées. Les correspondances déjà enregistrées pour une reprise sont conservées.": [
+    "Properties without a match will be created. Mappings already saved for resuming are retained.",
+    "Eigenschaften ohne Zuordnung werden erstellt. Bereits gespeicherte Zuordnungen für die Fortsetzung bleiben erhalten."
+  ],
+  "Tout réutiliser": [
+    "Reuse all",
+    "Alle wiederverwenden"
+  ],
+  "Tout créer séparément": [
+    "Create all separately",
+    "Alle separat erstellen"
+  ],
+  "Propriété Anytype": [
+    "Anytype property",
+    "Anytype-Eigenschaft"
+  ],
+  "Propriété Anytwo": [
+    "Anytwo property",
+    "Anytwo-Eigenschaft"
+  ],
+  "Réutiliser": [
+    "Reuse",
+    "Wiederverwenden"
+  ],
+  "Déjà associée": [
+    "Already mapped",
+    "Bereits zugeordnet"
+  ],
+  "Aucune": [
+    "None",
+    "Keine"
+  ],
+  "Création": [
+    "Create new",
+    "Neu erstellen"
+  ],
+  "Choisir une propriété": [
+    "Choose a property",
+    "Eigenschaft auswählen"
+  ],
+  "Plusieurs correspondances sont possibles : choisissez explicitement les propriétés à réutiliser. Chaque propriété Anytwo peut être associée à une seule propriété Anytype.": [
+    "Several matches are possible: explicitly choose which properties to reuse. Each Anytwo property can be mapped to only one Anytype property.",
+    "Mehrere Zuordnungen sind möglich: Wählen Sie ausdrücklich die wiederzuverwendenden Eigenschaften aus. Jede Anytwo-Eigenschaft kann nur einer Anytype-Eigenschaft zugeordnet werden."
+  ],
+  "Arrêter l’import": [
+    "Stop import",
+    "Import stoppen"
+  ],
+  "Valider les correspondances": [
+    "Confirm mappings",
+    "Zuordnungen bestätigen"
+  ],
+  "Choisissez une propriété Anytwo pour chaque case cochée.": [
+    "Choose an Anytwo property for each checked row.",
+    "Wählen Sie für jede markierte Zeile eine Anytwo-Eigenschaft."
+  ],
+  "Une propriété Anytwo ne peut pas recevoir deux propriétés Anytype distinctes.": [
+    "An Anytwo property cannot receive two distinct Anytype properties.",
+    "Eine Anytwo-Eigenschaft kann nicht zwei verschiedene Anytype-Eigenschaften aufnehmen."
+  ],
+  "Correspondances de propriétés invalides.": [
+    "Invalid property mappings.",
+    "Ungültige Eigenschaftszuordnungen."
+  ],
+  "Validez un choix pour chaque propriété de la collection.": [
+    "Confirm a choice for each property in the collection.",
+    "Bestätigen Sie eine Auswahl für jede Eigenschaft der Sammlung."
+  ],
+  "La propriété cible choisie ne correspond pas au nom et au type source.": [
+    "The chosen target property does not match the source name and type.",
+    "Die gewählte Zieleigenschaft entspricht nicht dem Namen und Typ der Quelle."
+  ],
+  "La propriété cible choisie a changé : vérifiez les correspondances avant de reprendre.": [
+    "The chosen target property has changed: check mappings before resuming.",
+    "Die gewählte Zieleigenschaft hat sich geändert: Prüfen Sie die Zuordnungen vor dem Fortsetzen."
+  ],
+  "Ce choix de propriétés n’est plus attendu.": [
+    "This property choice is no longer pending.",
+    "Diese Eigenschaftsauswahl wird nicht mehr erwartet."
+  ],
+  "Import en pause : validez les correspondances des propriétés.": [
+    "Import paused: confirm property mappings.",
+    "Import pausiert: Bestätigen Sie die Eigenschaftszuordnungen."
+  ],
+  "Texte": [
+    "Text",
+    "Text"
+  ],
+  "Texte long": [
+    "Long text",
+    "Langer Text"
+  ],
+  "Nombre": [
+    "Number",
+    "Zahl"
+  ],
+  "Date et heure": [
+    "Date and time",
+    "Datum und Uhrzeit"
+  ],
+  "Case à cocher": [
+    "Checkbox",
+    "Kontrollkästchen"
+  ],
+  "Select multiple": [
+    "Multi-select",
+    "Mehrfachauswahl"
+  ],
+  "Téléphone": [
+    "Phone",
+    "Telefon"
+  ]
+});
   const templateRules=Object.entries(templates).map(([fr,pair])=>({
     rx:new RegExp('^'+fr.split('{}').map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('([\\s\\S]*?)')+'$'),
     en:pair[0],de:pair[1]}));

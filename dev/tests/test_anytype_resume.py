@@ -1,6 +1,6 @@
 """Crash/restart and cross-selection imports against a synthetic destination."""
 from copy import deepcopy
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager, nullcontext
 import json
 from pathlib import Path
 import tempfile
@@ -59,6 +59,15 @@ class Destination:
 
 
 class ResumeTests(unittest.TestCase):
+    @contextmanager
+    def open_journal(self):
+        journal=ImportJournal(self.path,'source','account')
+        journal.bind('dest')
+        try:
+            yield journal
+        finally:
+            journal.close()
+
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
@@ -112,6 +121,44 @@ class ResumeTests(unittest.TestCase):
         self.assertEqual(self.dest.created,2)
         self.assertEqual(self.dest.writes,writes)
         self.assertEqual(third.report['resume']['reused'],2)
+
+    def test_refused_destination_stops_after_one_creation_and_can_resume(self):
+        refused = APIError('Connexion impossible : refused', not_sent=True)
+        with patch('migration.create_object', side_effect=refused) as create:
+            with self.assertRaisesRegex(APIError, 'Rouvrez Anytwo'):
+                self.run_import(['a','b'])
+        self.assertEqual(create.call_count, 1)
+        with self.open_journal() as journal:
+            self.assertEqual(journal.pending(), [])
+        engine, _ = self.run_import(['a','b'])
+        self.assertEqual(self.dest.created, 2)
+        self.assertEqual(engine.report['resume']['uncertain'], [])
+
+    def test_uncertain_report_includes_destination_and_space_intents(self):
+        self.run_import(['a'])
+        with self.open_journal() as journal:
+            for kind,key,root in [('objects','b',False),('spaces','Future space',True)]:
+                context=journal.root_scope() if root else nullcontext()
+                with context:
+                    with self.assertRaises(APIError):
+                        journal.create(kind,key,lambda:(_ for _ in ()).throw(APIError('timed out')))
+        engine, _ = self.run_import(['b'])
+        self.assertEqual(engine.report['resume']['uncertain'],
+                         [['objects','b'],['spaces','Future space']])
+        self.assertEqual(self.dest.created, 1)
+
+    def test_uncertain_space_is_reported_before_destination_exists(self):
+        with self.open_journal() as journal:
+            with journal.root_scope():
+                journal.put('create:spaces','Destination',{'state':'pending'})
+            plan={'source_space':{'id':'source','name':'Source'},'selection':{'kind':'objects','ids':['a']},
+                  'target':{'space_mode':'create','space_name':'Destination','collection_mode':'none','type_mappings':[]},
+                  'mode':'simple','files':False,'follow_links':False}
+            target=SimpleNamespace(port=1,spaces=lambda:self.dest.spaces)
+            engine=Engine(self.source,target,self.inventory,plan,journal=journal)
+            with self.assertRaisesRegex(APIError,'incertain'):list(engine.run())
+            report=engine.finish_report(status='interrupted')
+            self.assertEqual(report['resume']['uncertain'],[['spaces','Destination']])
 
     def test_stop_after_creation_then_restart_does_not_duplicate_objects(self):
         def stop():

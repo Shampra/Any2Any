@@ -2,13 +2,15 @@
 from copy import deepcopy
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from api_clients import APIError, cancellable_io
 from anytwo_backend import local_get, _segment
 from logic import identify_links
 from app_version import VERSION
 
+UNREACHABLE = ('Anytwo ne répond plus sur son port local : import interrompu. Rouvrez Anytwo, puis relancez '
+               'la même sélection vers le même espace pour reprendre sans doublons.')
 
 def fingerprint(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
@@ -20,6 +22,7 @@ def object_values(record):
     result = {k:deepcopy(v) for k,v in record.items() if not k.startswith('_') and k not in ignored}
     if isinstance(result.get('any'), dict):
         result['any'].pop('collections', None)
+        result['any'].pop('directCollections', None)
     return canonical({k:v for k,v in result.items() if v != {}})
 
 
@@ -38,8 +41,13 @@ def canonical(value):
 class ResumeSupport:
     def init_resume(self, journal=None, check=lambda:None, progress=lambda message:None):
         self.journal = journal
-        self.check = check
-        self.source_views.check = check
+        self._unreachable = False
+        def guarded():
+            check()
+            if self._unreachable:
+                raise APIError(UNREACHABLE, 503)
+        self.check = guarded
+        self.source_views.check = guarded
         self.progress = progress
         self._saved_pages = {}
         self._skip = set()
@@ -85,12 +93,136 @@ class ResumeSupport:
                 self.journal.put('read-status',self._read_key,{'complete':True})
                 self.journal.clear('reads:'+self._read_key)
 
-    def create_once(self, kind, key, operation):
+    def note_io_error(self, error, port):
+        if error.not_sent and int(port) == int(self.target.port):
+            self._unreachable = True
+
+    def watched(self, operation):
+        try:
+            return operation()
+        except APIError as exc:
+            if exc.not_sent:
+                self._unreachable = True
+            raise
+
+    def complete_creation_query(self, query):
+        """Read every result, including hidden view records, with explicit totals."""
+        records=[];seen=set();total=None
+        while True:
+            self.check()
+            data=local_get(self.target.port, '/v1/spaces/'+_segment(self.dest_sid)+'/objects/query',
+                           method='POST',body={'filter':query,'sort':['id'],'limit':200,
+                                              'offset':len(records),'includeTotal':True},timeout=15)
+            rows=data.get('records');count=data.get('total')
+            if (not isinstance(rows,list) or not isinstance(count,int) or isinstance(count,bool)
+                    or count<0 or total is not None and count!=total):
+                raise APIError('Recherche de création incomplète : aucune nouvelle copie créée.')
+            total=count
+            for row in rows:
+                if not isinstance(row,dict) or not row.get('id') or row['id'] in seen:
+                    raise APIError('Recherche de création incomplète : aucune nouvelle copie créée.')
+                seen.add(row['id'])
+            records.extend(rows)
+            more=bool(data.get('hasNext') or data.get('hasMore') or data.get('has_more'))
+            if len(records)==total and not more:return records
+            if not rows or len(records)>total or not more:
+                raise APIError('Recherche de création incomplète : aucune nouvelle copie créée.')
+
+    def verify_created_object(self, request, intent):
+        """Match one recent, unchanged creation using its original request values."""
+        if intent.get('request') != request or not intent.get('at'):
+            return None
+        def instant(value):
+            if isinstance(value,dict):value=value.get('$date')
+            if not isinstance(value,str):return None
+            try:
+                value=datetime.fromisoformat(value.replace('Z','+00:00'))
+                return value.astimezone(timezone.utc) if value.tzinfo else None
+            except ValueError:return None
+        started=instant(intent['at'])
+        if started is None:return None
+        query=({'any.name':request['name']} if request['type']=='page' else
+               {'$and':[{'any.type':'dataview'},{'dataview.host':request['host']}]})
+        known=set(self.mapping.values()) | set(self.col_cache.values()) | set(self.view_hosts.values())
+        recent=[]
+        for record in self.complete_creation_query(query):
+            if record['id'] in known:continue
+            values=record.get('any') or {}
+            if values.get('type')!=request['type']:continue
+            if request['type']=='page' and values.get('name')!=request['name']:continue
+            created=instant(record.get('createdAt'))
+            if created is None:return None
+            if created < started-timedelta(seconds=2):continue
+            if request['type']=='page':
+                collections=values.get('directCollections',values.get('collections',[]))
+                if not isinstance(collections,list):return None
+                if set(collections)!=set(request['collections']):continue
+                if values.get('icon') and values['icon']!=request.get('icon'):continue
+            recent.append(record)
+        if not recent:return ('absent',None)
+        if len(recent)!=1:return None
+        record=recent[0];target=record['id']
+        # Read the object again before accepting it: queries and user edits can
+        # race, and a non-empty or changed candidate must not be overwritten.
+        base='/v1/spaces/'+_segment(self.dest_sid)+'/objects/'+_segment(target)
+        record=local_get(self.target.port,base,timeout=15).get('record')
+        if not isinstance(record,dict) or record.get('id')!=target:return None
+        values=record.get('any') or {}
+        created=instant(record.get('createdAt'))
+        if values.get('type')!=request['type'] or created is None or created<started-timedelta(seconds=2):return None
+        if request['type']=='dataview':
+            if (record.get('dataview') or {}).get('host')!=request['host']:return None
+            # A host already configured by someone else is not an empty creation.
+            for dataset in ('dataviews','views'):
+                state=local_get(self.target.port,'/v1/spaces/'+_segment(self.dest_sid)+'/query',method='POST',
+                    body={'objectId':target,'dataset':dataset,'limit':1,'includeTotal':True},timeout=15)
+                if state.get('records')!=[] or state.get('total')!=0 or any(state.get(k) for k in ('hasNext','hasMore','has_more')):return None
+            return ('found',{'objectId':target})
+        if values.get('name')!=request['name']:return None
+        collections=values.get('directCollections',values.get('collections',[]))
+        if not isinstance(collections,list) or set(collections)!=set(request['collections']):return None
+        if values.get('icon') and values['icon']!=request.get('icon'):return None
+        allowed={'any','template'} if request.get('template') else {'any'}
+        snapshot=object_values(record)
+        if set(snapshot)-allowed or set(snapshot.get('any',{}))-{'type','name','icon'}:return None
+        if request.get('template') and snapshot.get('template')!={'title':request['name'],'version':1}:return None
+        body=local_get(self.target.port,base+'/editor/editor_blocks/markdown',timeout=15)
+        if not isinstance(body.get('content'),str) or body['content'].strip(' \t\r\n\u200b'):return None
+        return ('found',target)
+
+    def create_once(self, kind, key, operation, *, request=None):
         self.check()
         previous=self.journal.get('create:'+kind,key) if self.journal else None
-        value=self.journal.create(kind, key, operation) if self.journal else operation()
+        def verify(intent):
+            try:
+                outcome=self.watched(lambda:self.verify_created_object(request,intent))
+            except APIError as exc:
+                if exc.status==499 or exc.not_sent:raise
+                outcome=None
+            except (AttributeError,KeyError,TypeError,ValueError):
+                outcome=None
+            result=outcome[0] if outcome else 'uncertain'
+            self.report.setdefault('creation_checks',[]).append({'kind':kind,'key':str(key),'result':result})
+            if outcome and outcome[0]=='found':
+                self.progress('Création retrouvée dans Anytwo : '+str(key))
+            elif outcome and outcome[0]=='absent':
+                self.progress('Recherche de création complète : aucun élément correspondant : '+str(key))
+            return outcome
+        attempts=0
+        def execute():
+            nonlocal attempts
+            if request and (attempts or previous is not None):
+                self.progress('Nouvelle tentative de création : '+str(key))
+            attempts+=1
+            return self.watched(operation)
+        value=(self.journal.create(kind,key,execute,verify=verify if request else None,request=request)
+               if self.journal else self.watched(operation))
         if kind=='objects' and previous is None:self._new_target_ids.add(value)
         return value
+
+    def page_creation_request(self, name, collections, icon=None, template=False):
+        return {'type':'page','name':name,'collections':sorted(set([*collections,*(['template'] if template else [])])),
+                'icon':icon or None,'template':bool(template)}
 
     def resume_destination(self, target, create):
         if target['space_mode']=='existing':
@@ -121,6 +253,10 @@ class ResumeSupport:
         self.property_bindings.update(state.get('property_bindings', {}))
         self.existing_collections.update(state.get('existing_collections', []))
         self._saved_pages = self.journal.rows('pages')
+        for row in self._saved_pages.values():
+            expected=row.get('expected') or {}
+            any_values=(expected.get('record') or {}).get('any')
+            if isinstance(any_values,dict):any_values.pop('directCollections',None)
         # A local mapping is never sufficient proof that the target still exists.
         targets = set(self.mapping.values()) | set(self.col_cache.values()) | set(self.view_hosts.values())
         present = set()
@@ -151,7 +287,7 @@ class ResumeSupport:
                 self.journal.forget('create:view-hosts', host)
                 for oid,row in self._saved_pages.items():
                     if self.mapping.get(oid)==host:row['complete']=False
-        self.report['resume'] = {'known_objects':len(self.mapping), 'reused':0, 'protected':0}
+        self.report['resume'] = {'known_objects':len(self.mapping), 'reused':0, 'protected':0, 'uncertain':[]}
         self._source_by_target = {target:source for source,target in self.mapping.items()}
         for oid, row in self._saved_pages.items():
             self.names.setdefault(oid, row['source'].get('name', oid))
@@ -171,7 +307,17 @@ class ResumeSupport:
         self._source_docs = deepcopy(docs)
         self._source_entries = deepcopy(entries)
 
+    def update_uncertain_report(self):
+        if not self.journal:
+            return
+        pending = set(self.journal.pending())
+        if self.journal.scope != self.journal.base:
+            with self.journal.root_scope():
+                pending.update(self.journal.pending())
+        self.report.setdefault('resume', {'known_objects':len(self.mapping), 'reused':0, 'protected':0})['uncertain'] = [list(row) for row in sorted(pending)]
+
     def save_resume_state(self):
+        self.update_uncertain_report()
         if self.journal and self.dest_sid:
             self.journal.put('state', 'engine', {'view_hosts':self.view_hosts,
                                                'property_bindings':self.property_bindings,
@@ -268,7 +414,7 @@ class ResumeSupport:
         if row:
             row['pending_property'] = [owner, prop, value]
             self.journal.put('pages', oid, row)
-        operation(api, sid, target_id, owner, prop, value)
+        self.watched(lambda:operation(api, sid, target_id, owner, prop, value))
         if row:
             row['expected']['record'].setdefault(owner, {})[prop] = canonical(value)
             row.pop('pending_property', None)
@@ -280,7 +426,7 @@ class ResumeSupport:
         if row:
             row['pending_content']=content
             self.journal.put('pages',oid,row)
-        result=operation(api,sid,target_id,content)
+        result=self.watched(lambda:operation(api,sid,target_id,content))
         if row:
             with cancellable_io(lambda:None):
                 body=local_get(api.port,'/v1/spaces/'+_segment(sid)+'/objects/'+_segment(target_id)+

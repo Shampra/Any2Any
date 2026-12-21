@@ -17,7 +17,7 @@ BLOCKS={
     'link_to_page':('adaptation','Lien remappé si la cible est importée, sinon référence explicitement signalée.'),
     'synced_block':('adaptation','Originaux et références deviennent des blocs synchronisés Anytwo. La synchronisation est interne à Anytwo, sans lien vivant avec Notion ; original hors sélection matérialisé dans la première occurrence importée.'),
     'equation':('adaptation','Expression mathématique conservée ; rendu cible à vérifier.'),
-    'table_of_contents':('adaptation','Sommaire statique avec liens vers les identifiants réels des blocs de titre ; pas de mise à jour automatique.'),
+    'table_of_contents':('adaptation','Sommaire natif dynamique avec tous les niveaux de titres ; déplacé après le bloc englobant si nécessaire.'),
     'unsupported':('unavailable','L’API ne fournit pas le contenu de ce bloc : perte à signaler, pas à inventer.'),
 }
 PROPERTIES={

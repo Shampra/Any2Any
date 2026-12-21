@@ -48,7 +48,7 @@ Les templates des types concernés et ceux explicitement référencés par les v
 
 Le défaut de la vue active prend priorité sur le défaut du type. Anytwo conserve un défaut par collection. Des défauts concurrents ou des défauts différents selon les vues sont signalés. Un défaut déjà présent dans une collection cible existante est conservé lorsqu’il diffère.
 
-Sur les versions compatibles, les sommaires de premier niveau deviennent des blocs dynamiques `table-of-contents`. Les sommaires imbriqués sont adaptés en liens statiques vers les identifiants réels des titres. Le bilan signale l’absence de mise à jour automatique dans ce cas.
+Sur les versions compatibles, les sommaires de premier niveau deviennent des blocs dynamiques `table-of-contents`. Les sommaires eux-mêmes placés dans un autre bloc sont déplacés après le bloc englobant, au niveau de la page : l’extension Anytwo déclare un emplacement `top-level`. Ils restent natifs et dynamiques, avec tous les niveaux de titres. Le bilan signale uniquement le déplacement.
 
 ## Blocs, mise en forme et médias
 
@@ -77,3 +77,9 @@ La suite de tests utilise des sources et destinations simulées. Des relectures 
 - [Éditeur Anytwo](https://docs.any.org/types/editor.html)
 
 La date de création système utilise le champ natif `createdAt` d’Anytwo. Aucun doublon « Creation date » n’est créé et aucune date système n’est forcée. Les vues et tris utilisent la date Anytwo, correspondant à la création lors de l’import ; cette différence est signalée. Une propriété personnalisée homonyme reste importée selon son identité.
+
+## Correspondances dans une collection cible existante
+
+Une seule fenêtre par collection présente les propriétés Anytype et Anytwo (nom et type) et une case « Réutiliser ». Les correspondances uniques compatibles sont cochées par défaut ; les cas ambigus nécessitent un choix. Les propriétés sans correspondance figurent en fin de table, sans case. Des commandes globales permettent de réutiliser toutes les correspondances non ambiguës ou de tout créer séparément. La validation reprend l’import. Une propriété cible ne peut recevoir deux identités source distinctes. Les correspondances déjà enregistrées sont conservées lors d’une reprise.
+
+Décocher une correspondance crée une nouvelle propriété, avec `(Anytype)`, puis un numéro si le nom existe déjà. Sans collision, le nom source est conservé. Une nouvelle collection conserve tous les noms source, doublons compris, sans cette fenêtre. Les paramètres des propriétés réutilisées restent inchangés ; les choix select manquants peuvent être ajoutés par le traitement existant. L’analyse réutilise les documents déjà lus. L’import attend avant la définition et le remplissage des propriétés ; certaines pages peuvent déjà être créées. Arrêter utilise le bilan partiel et le mécanisme de reprise habituels.

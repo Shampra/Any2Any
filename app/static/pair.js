@@ -27,8 +27,8 @@ async function finish(){
   if(!/^\d{4}$/.test(code)){show('Le code doit contenir exactement quatre chiffres.','error');return;}
   $('submit').disabled=true;show('Vérification du code…');
   try{
-    await post('/api/pair/finish',{challenge_id:challengeId,code});
-    show('Accès autorisé et enregistré. Vous pouvez fermer cette fenêtre.','ok');
+    const result=await post('/api/pair/finish',{challenge_id:challengeId,code});
+    show(result.remembered?'Accès autorisé et enregistré. Vous pouvez fermer cette fenêtre.':'Accès autorisé pour cette session seulement. Vous pouvez fermer cette fenêtre.','ok');
     $('code').disabled=true;
     if(window.opener && !window.opener.closed)window.opener.postMessage({type:'anytype-paired'},window.location.origin);
     $('submit').textContent='Fermer';$('submit').disabled=false;$('submit').onclick=()=>window.close();

@@ -48,7 +48,7 @@ Templates of the concerned types and those explicitly referenced by collection v
 
 The active view's default takes priority over the type default. Anytwo keeps one default per collection. Conflicting defaults or defaults that differ between views are reported. A default already present in an existing target collection is kept when it differs.
 
-On compatible versions, top-level tables of contents become native dynamic `table-of-contents` blocks. Nested tables of contents are adapted into static links to the real heading identifiers. The report notes the absence of automatic updates in that case.
+On compatible versions, top-level tables of contents become native dynamic `table-of-contents` blocks. Tables of contents placed inside another block move after their enclosing block, at page level: the Anytwo extension declares `top-level` placement. They stay native and dynamic with all heading levels. The report only flags the relocation.
 
 ## Blocks, formatting and media
 
@@ -77,3 +77,9 @@ The test suite uses simulated sources and destinations. API re-reads, conversion
 - [Anytwo editor](https://docs.any.org/types/editor.html)
 
 The system creation date uses Anytwo’s native `createdAt` field. No duplicate “Creation date” column is created and no system timestamp is overwritten. Views and sorts use the Anytwo creation time, set during import; this difference is reported. A custom property with the same display name is still imported according to its identity.
+
+## Matching properties in an existing destination collection
+
+One dialog per collection lists Anytype and Anytwo properties (name and type) with a Reuse checkbox. Unique compatible matches are checked by default; ambiguous matches require an explicit choice. Unmatched properties appear at the end without a checkbox. Global actions reuse all unambiguous matches or create all separately. Confirmation resumes the import. One target property cannot receive two distinct source identities. Previously saved mappings are retained when resuming.
+
+Unchecking a match creates a new property with `(Anytype)` and a number if needed when the name already exists. Without a collision, the source name is retained. A new collection retains all original names, including duplicates, without this dialog. Reused property settings remain unchanged; missing select choices may be added by existing processing. Matching reuses documents already read. The import waits before defining and filling properties; some pages may already have been created. Stopping uses the normal partial-report and resume mechanism.

@@ -30,7 +30,7 @@ Les propriétés fichiers/images deviennent du contenu en début de page, sous l
 
 Les templates des types importés et ceux référencés par les vues de collection deviennent des templates natifs Anytwo. Leur contenu, leur icône et leurs propriétés sont repris. Le défaut de la vue active prend priorité sur celui du type. Les défauts concurrents et les différences avec un défaut cible existant sont signalés.
 
-Les sommaires de premier niveau utilisent le bloc dynamique natif lorsque la version Anytwo le permet. Les sommaires imbriqués utilisent des liens statiques vers les identifiants réels des titres.
+Les sommaires de premier niveau utilisent le bloc dynamique natif lorsque la version Anytwo le permet. Les sommaires imbriqués sont déplacés après leur bloc englobant pour conserver le composant natif dynamique ; le bilan signale le déplacement.
 
 ## Vues et widgets
 
@@ -46,7 +46,7 @@ Les chats et discussions sont exclus de l’import ordinaire. L’option d’arc
 
 Certaines fonctionnalités sont absentes d’Anytwo ou ont un modèle différent. Cela concerne les couleurs de texte, de fond, de blocs, de cellules et de callouts, les types, la portée locale/globale des propriétés, les propriétés fichiers/images, les bookmarks enrichis, les discussions, les mini-apps et les dispositions Graph/Calendar. L’alignement et certaines compositions de blocs ne sont pas conservés. Les dates relatives, tris personnalisés, restrictions de relation hors périmètre et autres conditions non transposables sont signalés dans le bilan.
 
-L’import Anytype n’a plus de plafond fixe à 500 objets. Le bouton « Arrêter et reprendre plus tard » demande un arrêt côté serveur entre deux opérations ; une requête déjà envoyée termine son traitement avant la sauvegarde. Relancer l’import vers le même espace réutilise les correspondances connues, même après redémarrage de l’application. La limite de 100 Mio par fichier demeure. La simulation reste en lecture seule. La reprise n’est ni une synchronisation continue ni une annulation globale.
+L’import Anytype n’a plus de plafond fixe à 500 objets. Le bouton « Arrêter et reprendre plus tard » demande un arrêt côté serveur entre deux opérations ; une requête déjà envoyée termine son traitement avant la sauvegarde. Relancer l’import vers le même espace réutilise les correspondances connues, même après redémarrage de l’application. La limite de 100 Mio par fichier demeure. La simulation reste en lecture seule et n’a plus de plafond fixe d’objets. La reprise n’est ni une synchronisation continue ni une annulation globale.
 
 Le bilan JSON contient les correspondances source/cible, les vues, les paramètres archivés, les transferts de fichiers, les adaptations et les erreurs. Il peut contenir le contenu source. Il est enregistré dans le profil actif.
 
@@ -63,3 +63,13 @@ Avant de réécrire une fiche connue, l’outil compare son contenu et ses propr
 L’API de création ne fournit pas de clé d’idempotence documentée. Si une réponse de création est perdue, l’outil conserve une intention au résultat incertain et refuse de créer une autre copie à l’aveugle. Ce cas demande une vérification de la destination. Les imports antérieurs à ce journal ne sont pas associés automatiquement, et supprimer le journal fait perdre les correspondances.
 
 Le journal contient des instantanés de contenu source et cible, mais pas les jetons de connexion. Il reste privé, hors des archives distribuées. Sauvegarder le profil application fermé pour conserver aussi les fichiers SQLite annexes éventuels. Le mécanisme de reprise Notion reste distinct et n’est pas étendu par ce correctif.
+
+Les créations au résultat incertain figurent dans `resume.uncertain` et dans le bilan affiché, y compris les espaces non encore créés avec certitude. Pour les pages et supports de vues, une recherche complète permet de retrouver une création récente conforme à la demande initiale et encore vide. Une correspondance unique et intacte est enregistrée, puis l’import continue. Aucun résultat autorise une nouvelle tentative immédiate, au maximum une par appel de création, sans temporisation supplémentaire. Les recherches incomplètes, échouées, les candidats modifiés ou multiples restent à vérifier. Les espaces, collections, propriétés et fichiers ne reçoivent pas cette nouvelle récupération automatique. Un refus de connexion Anytwo arrête le lot et ne laisse pas d’intention incertaine pour une requête qui n’a pas été envoyée ; un délai dépassé reste un résultat incertain.
+
+L’interface charge ses ressources localement, y compris le logo Anytype. Une politique de sécurité du contenu limite ces ressources à la même origine et le serveur refuse les noms d’hôtes autres que ses adresses de bouclage avec le bon port. Le contrôle d’origine existant reste actif.
+
+## Confidentialité locale et nettoyage volontaire
+
+Le choix de mémorisation Anytype s’applique à l’appairage et à la saisie manuelle. Les anciens profils gardent leur préférence. Les réglages, bilans et fichiers du journal sont privés (répertoires 700 et fichiers 600 sur POSIX, permissions héritées du profil sous Windows), dès leur création. Une erreur de protection interrompt l’écriture.
+
+Le bilan et les paramètres proposent la suppression du journal Anytype et des annexes SQLite de tous les imports du profil actif. Aucune suppression automatique ; confirmation obligatoire, avertissement en cas d’import incomplet. Les bilans, autorisations et documents Anytwo sont conservés. Les correspondances de reprise sont perdues : un import ultérieur peut créer des doublons. Le nettoyage est refusé pendant un import, y compris depuis une autre instance. Le fichier de verrouillage reste en place pour conserver un verrou commun fiable.

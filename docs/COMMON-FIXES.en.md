@@ -99,3 +99,21 @@ For every future fix, record the original commit, any adaptations and the tests 
 - Persistent Anytype resume: remove MAX_OBJECTS; private SQLite journal per source/account/destination; durable creation IDs, reusable interrupted reads, destination verification and cross-import reference completion. Explicit stop through /api/import/cancel; retain the stream until the report. Incompatible global queries remain reported limitations. No real migration or publication for local validation.
 
 - 0.11.0 publication: persistent Anytype resume and FR/EN/DE translation pass across workflows, warnings, compatibility analysis, composed metrics and native confirmation. Source names stay unchanged; missing Notion attachments also get a localized page notice. Coverage checks added; no live migration needed for tests.
+
+- Patch batch 1: stop on connection refusal, uncertain creation report (destination and space scopes), unlimited simulation, bundled official Anytype logo, CSP and Host validation. Other patch changes are not integrated. Root Notion TOCs become native dynamic blocks; nested TOCs move after their enclosing block to stay native because the client declares `placement: top-level`.
+
+- Anytype creation recovery: persist original criteria and time before sending. After a lost reply, find the empty page or view host; adopt one unchanged match, or retry once immediately after a complete empty lookup. No temporary names or extra lookups after normal success. Failed/incomplete lookups and ambiguous/modified candidates never authorize recreation. Verify pagination totals, including beyond 200 results.
+
+## Local privacy and explicit cleanup
+
+The Anytype remembering preference applies to pairing and manual keys. Existing profiles keep their preference. Settings, reports and journal files are private from creation (directories 700 and files 600 on POSIX; inherited profile permissions on Windows). Protection failures stop the write.
+
+Reports and settings offer deletion of the Anytype journal and SQLite companion files for all imports in the active profile. Nothing is deleted automatically; confirmation is required, with an incomplete-import warning. Reports, authorizations and Anytwo documents are retained. Resume mappings are lost, so a later import can create duplicates. Cleanup is refused during imports, including imports in another instance. The lock file is retained to keep a reliable shared lock.
+
+- Homonymous properties: preserve exact source labels without automatic `(Anytype)` suffixes, even across different formats. Track each source identity to its target property independently, including without a journal; resume reuses these identities. Pre-existing target collections now use the matching dialog described below.
+
+## Matching properties in an existing destination collection
+
+One dialog per collection lists Anytype and Anytwo properties (name and type) with a Reuse checkbox. Unique compatible matches are checked by default; ambiguous matches require an explicit choice. Unmatched properties appear at the end without a checkbox. Global actions reuse all unambiguous matches or create all separately. Confirmation resumes the import. One target property cannot receive two distinct source identities. Previously saved mappings are retained when resuming.
+
+Unchecking a match creates a new property with `(Anytype)` and a number if needed when the name already exists. Without a collision, the source name is retained. A new collection retains all original names, including duplicates, without this dialog. Reused property settings remain unchanged; missing select choices may be added by existing processing. Matching reuses documents already read. The import waits before defining and filling properties; some pages may already have been created. Stopping uses the normal partial-report and resume mechanism.
