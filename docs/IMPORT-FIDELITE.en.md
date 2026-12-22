@@ -86,7 +86,7 @@ Unchecking a match creates a new property with `(Anytype)` and a number if neede
 
 ## Report and resume updates after 0.11.1
 
-Future collection imports use dynamic collection membership instead of fixed object ID lists. Existing imports are not modified; compatible source filters remain intact.
+Future collection imports use dynamic collection membership instead of fixed object ID lists. Compatible source filters remain intact.
 
 The report shows errors first, counts previously imported objects, and provides searchable/category-filtered object and incompatibility views. Collections and files share the object list. Tooltips show category, source ID and typed provenance (space, collection, type, page, view or template). The technical log collapses when the import ends.
 

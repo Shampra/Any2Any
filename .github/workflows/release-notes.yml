@@ -1,0 +1,42 @@
+name: Update published release notes
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/releases/**', '.github/workflows/release-notes.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  update-notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Synchronize description without changing downloads or tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B - <<'PY'
+          import os, sys, urllib.error
+          from pathlib import Path
+          sys.path[:0] = ['app', 'dev']
+          from app_version import VERSION
+          from tools.publish_release import request
+          base = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY']
+          token = os.environ['GH_TOKEN']
+          try:
+              release = request(base + '/releases/tags/v' + VERSION, token)
+          except urllib.error.HTTPError as error:
+              if error.code == 404:
+                  sys.exit(0)
+              raise
+          if release['draft']:
+              sys.exit(0)
+          notes = Path('docs/releases/' + VERSION + '.md').read_text(encoding='utf-8')
+          request(base + '/releases/' + str(release['id']), token, {'body': notes}, method='PATCH')
+          print('Updated description: ' + release['html_url'])
+          PY

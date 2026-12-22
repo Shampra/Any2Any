@@ -86,7 +86,7 @@ Décocher une correspondance crée une nouvelle propriété, avec `(Anytype)`, p
 
 ## Bilan et reprise après 0.11.1
 
-Les prochains imports de collections utilisent une vue basée sur l’appartenance à la collection, sans liste fixe d’identifiants. Les imports déjà présents ne sont pas modifiés. Les filtres source compatibles restent repris.
+Les prochains imports de collections utilisent une vue basée sur l’appartenance à la collection, sans liste fixe d’identifiants. Les filtres source compatibles restent repris.
 
 Le bilan affiche les erreurs en tête, un compteur d’objets déjà importés et deux vues filtrables : objets et incompatibilités avec objets concernés. Collections et fichiers rejoignent la liste. Une infobulle précise la catégorie, l’ID et la provenance typée (espace, collection, type, page, vue ou template). Le journal technique est replié à la fin.
 

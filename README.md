@@ -26,7 +26,7 @@ Une **interface web locale** permet de choisir la source au démarrage, de véri
 - **Sources en lecture seule** : aucune modification d’Anytype ou de Notion. Les fichiers Notion sont récupérés sur Internet ; leurs téléchargements ne reçoivent pas le jeton API.
 - **Simulation avant import** : bouton **Tester** pour examiner le périmètre prévu sans écrire dans Anytwo.
 - **Rapport après import** : objets importés, raisons de leur sélection, adaptations, limitations et erreurs, exportable en JSON.
-- **Imports précédents** : cadre sous la configuration pour supprimer les données locales de la source active, globalement ou par espace source. Anytype conserve un journal persistant ; Notion ne conserve ici que des lectures/checkpoints temporaires en mémoire. Les documents Anytwo, autorisations et bilans restent conservés.
+- **Imports précédents** : cadre sous la configuration pour supprimer les données locales de la source active, globalement ou par espace source. Les documents Anytwo, autorisations et bilans restent conservés.
 - **Interface multilingue** : français, anglais et allemand ; la langue choisie est mémorisée dans le navigateur.
 
 ## Installation et utilisation

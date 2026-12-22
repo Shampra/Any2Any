@@ -24,7 +24,7 @@
 - **Read-only sources**: neither Anytype nor Notion is modified. Notion files are downloaded over the Internet without sending the API token to their hosts.
 - **Pre-import simulation**: use **Test** to inspect the planned scope without writing to Anytwo.
 - **Migration report**: imported objects, why they were included, adaptations, unsupported features, and errors, with JSON export.
-- **Previous imports**: a panel below configuration clears local data for the active source, globally or by source space. Anytype has a persistent journal; Notion only keeps temporary in-memory reads/checkpoints here. Anytwo documents, authorization and reports are retained.
+- **Previous imports**: a panel below configuration clears local data for the active source, globally or by source space. Anytwo documents, authorization and reports are retained.
 - **Multilingual interface**: French, English, and German; your selection is saved in the browser.
 
 ## Getting started
