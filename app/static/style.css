@@ -141,3 +141,25 @@
 .property-matching-content input[type=checkbox]{width:18px;height:18px}
 .property-matching-content select{max-width:100%;width:100%}
 .property-matching-dialog .log-head,.property-matching-dialog .dialog-footer{flex-shrink:0}
+
+.log-dialog .import-report{max-height:none;flex:1 1 auto;overflow:auto}
+#technical-log{flex:0 1 auto;overflow:auto;max-height:35vh;margin:12px 18px}#technical-log:not([open]){flex:none}.report-controls{display:flex;gap:12px;flex-wrap:wrap;margin:15px 0}.report-controls input{flex:1;min-width:140px}.report-controls button{padding:8px}.report-item summary{display:flex;align-items:center;gap:10px}.report-badge{margin-left:auto;border-radius:8px;padding:4px 8px;white-space:nowrap}.report-badge.ok{background:#e5f3e8;color:#255a35}.report-badge.partial{background:#fff0d4;color:#795311}.report-badge.error,.report-errors{background:#fbe7e7;color:#853737}.report-info{border:1px solid #aeb8c8;border-radius:50%;padding:0 5px;cursor:help}
+
+/* Report: independent summary and resume cards; only details scroll. */
+.log-dialog .import-report{display:flex;flex-direction:column;min-height:90px;overflow:hidden;padding:0;border:1px solid #dfe4ed;border-radius:12px;background:#fff;margin:8px 18px;flex:1 1 auto}
+.report-fixed-heading{flex:none;padding:14px 18px;border-bottom:1px solid #e6eaf0;background:#f8faff}.report-fixed-heading h3{margin:0}
+.report-scroll-body{overflow:auto;min-height:0;padding:0 16px 16px;flex:1}
+.report-resume{flex:none;margin:0 18px 8px;padding:14px 18px;border:1px solid #dfe4ed;border-radius:12px;background:#fafbfd}
+.resume-card h3{margin:0 0 8px}.resume-card p,.resume-card li{font-size:12px;line-height:1.55}.resume-card ul{margin:6px 0 12px;padding-left:20px}.resume-card [role=status]:empty{display:none}
+.resume-actions{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;margin-top:12px}.resume-actions .btn{background:#edf1fa;border:1px solid #d6deee}.resume-actions .btn:hover:enabled{background:#e2e8f6}.resume-actions .btn:disabled{opacity:.45}
+.report-view-switch{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:15px 0;font-size:12px}.report-view-switch>span{margin-right:8px;color:#667085}.report-view-switch button{font:inherit;border:1px solid #dfe4ed;background:#f5f7fb;padding:6px 12px;border-radius:7px;cursor:pointer;color:#58657a}.report-view-switch button[aria-pressed=true]{background:#e9eaff;color:#46428c;border-color:#b9b7e5;font-weight:600}
+.report-item summary,.report-issue-group>summary{list-style:none;position:relative;cursor:pointer}.report-item summary::-webkit-details-marker,.report-issue-group>summary::-webkit-details-marker{display:none}.report-item.plain>summary{cursor:default}
+.report-chevron{display:inline-block;width:12px;flex:none;transition:transform .12s}.report-item:not([open])>summary>.report-chevron,.report-issue-group:not([open])>summary>.report-chevron{transform:rotate(-90deg)}
+.report-item .report-issue{color:#94621e;background:#fff7e8;border-left:3px solid #e8ba70;padding:8px 10px}.report-item .report-error{color:#923e3e;background:#fff0f0;border-left:3px solid #e4a0a0;padding:8px 10px}
+.report-info{font:inherit;background:#f2f5fa;color:#58657a;width:21px;height:21px;flex:none;border:1px solid #cbd4e2;cursor:help;line-height:18px;text-align:center;padding:0;border-radius:50%}.report-info:hover,.report-info:focus{background:#e5eafa;outline:2px solid #d3dcf1}
+.report-tooltip{position:fixed;z-index:1100;white-space:pre-line;overflow-wrap:anywhere;max-width:min(330px,90vw);padding:11px 14px;border:1px solid #d7deeb;border-radius:8px;background:#fff;box-shadow:0 6px 24px #17243b26;color:#334155;font-size:12px;line-height:1.5;pointer-events:none}
+
+.import-history{margin-top:20px;padding:18px;border:1px solid #dfe4ed;border-radius:12px;background:#f8faff}.import-history h3{margin:0 0 8px}.import-history p{font-size:12px;line-height:1.55}.import-history[hidden]{display:none}
+
+/* Native hidden state must win over author display:flex/inline-flex rules. */
+[hidden]{display:none!important}

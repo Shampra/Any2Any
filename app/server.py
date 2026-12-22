@@ -17,7 +17,7 @@ from app_version import VERSION
 from api_clients import Anytype, Anytwo, APIError, discover_anytwo_port, probe_anytwo, candidate_anytwo_ports
 from logic import build_inventory, summary_inventory, simulate
 from migration import Engine
-from import_journal import ImportJournal, journal_files, purge
+from import_journal import ImportJournal, journal_files, purge, last_run, source_data
 from private_files import private_dir, private_touch, write_private_text
 from api_clients import cancellable_io, local_get
 
@@ -38,14 +38,59 @@ def secure_storage():
     return os.name == 'nt'
 
 
-def resume_data():
+def resume_data(source=None,target=None):
     if STATE['demo']:return {'exists':False,'bytes':0,'busy':False}
     files=journal_files(CONFIG_DIR/'imports.sqlite3')
     total=0;exists=False
     for path in files:
         try:total+=path.stat().st_size;exists=True
         except FileNotFoundError:pass
-    return {'exists':exists,'bytes':total,'busy':IMPORT_LOCK.locked()}
+    if exists and source and not IMPORT_LOCK.locked():
+        import sqlite3
+        db=sqlite3.connect(CONFIG_DIR/'imports.sqlite3')
+        try:
+            matches=False
+            for (scope,) in db.execute('SELECT DISTINCT scope FROM journal'):
+                try:
+                    base,offset=json.JSONDecoder().raw_decode(scope)
+                    if base[0]==source and (not target or scope[offset:]==':'+target):matches=True;break
+                except (ValueError,TypeError,IndexError):continue
+            exists=matches
+        finally:db.close()
+    latest=False
+    if exists and not IMPORT_LOCK.locked():
+        try:latest=last_run(CONFIG_DIR/'imports.sqlite3')
+        except APIError:pass
+    return {'exists':exists,'bytes':total,'busy':IMPORT_LOCK.locked(),'last':latest}
+
+
+def import_data(kind,source=None,clear=False):
+    if kind not in ('anytype','notion'):raise ValueError('Source inconnue.')
+    if STATE['demo']:return {'exists':False,'concerned':False,'busy':False}
+    if kind=='anytype':
+        path=CONFIG_DIR/'imports.sqlite3'
+        if clear:
+            if source:source_data(path,source,delete=True)
+            else:purge(path)
+        exists=source_data(path)
+        concerned=bool(source and source_data(path,source))
+    else:
+        session=STATE.get('notion',{})
+        identity=session.get('identity') or {}
+        current=str(identity.get('workspace_id') or identity.get('workspace_name') or '')
+        checkpoint=session.get('read_checkpoint') or {}
+        cache=checkpoint.get('cache')
+        exists=bool(session.get('import_checkpoint') or (cache and cache.values))
+        concerned=bool(exists and source and source==current)
+        if clear and (not source or concerned):
+            from notion_routes import access
+            with access():
+                session.pop('read_checkpoint',None);session.pop('import_checkpoint',None)
+                session.pop('jobs',None);session.pop('selections',None)
+                client=session.get('client')
+                if client:client._read_cache=None;client._child_cache={}
+                exists=False;concerned=False
+    return {'exists':exists,'concerned':concerned,'busy':IMPORT_LOCK.locked()}
 
 
 def protect_profile():
@@ -249,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         if path == '/':
             path = '/index.html'
-        if path in ('/index.html', '/app.js', '/style.css', '/pair.html', '/pair.js', '/i18n.js', '/privacy.js', '/property-matching.js', '/anytwo-logo.png', '/anytype-logo.svg', '/notion.js'):
+        if path in ('/index.html', '/app.js', '/style.css', '/pair.html', '/pair.js', '/i18n.js', '/import-data.js', '/report.js', '/privacy.js', '/property-matching.js', '/anytwo-logo.png', '/anytype-logo.svg', '/notion.js'):
             file = STATIC / path.lstrip('/')
             if file.exists():
                 data = file.read_bytes()
@@ -328,8 +373,13 @@ class Handler(BaseHTTPRequestHandler):
                 if STATE.get('latest_report') is None:
                     return self.response({'error':'Pas de rapport disponible.'},404)
                 return self.response(STATE['latest_report'])
+            if path == '/api/import-data':
+                qs=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                if IMPORT_LOCK.locked():return self.response({'exists':True,'concerned':False,'busy':True})
+                return self.response(import_data(qs.get('source_kind',['anytype'])[0],qs.get('source_space',[None])[0]))
             if path == '/api/resume':
-                return self.response(resume_data())
+                qs=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                return self.response(resume_data(qs.get('source_space',[None])[0],qs.get('target_space',[None])[0]))
             if path == '/api/config':
                 s = STATE['settings']
                 return self.response({'anytype_port':s.get('anytype_port',31009),
@@ -381,12 +431,18 @@ class Handler(BaseHTTPRequestHandler):
                     s['anytype_remember']=data['anytype_remember']
                 save_settings()
                 return self.response({'ok':True})
+            if path == '/api/import-data/clear':
+                if not IMPORT_LOCK.acquire(blocking=False):return self.response({'error':'Un autre import est déjà en cours.'},409)
+                try:return self.response(import_data(data.get('source_kind','anytype'),data.get('source_space'),clear=True))
+                finally:IMPORT_LOCK.release()
             if path == '/api/resume/clear':
                 if STATE['demo']:return self.response({'removed_bytes':0})
                 if not IMPORT_LOCK.acquire(blocking=False):
                     return self.response({'error':'Un autre import est déjà en cours.'},409)
                 try:
-                    removed=purge(CONFIG_DIR/'imports.sqlite3')
+                    if data.get('last'):
+                        last_run(CONFIG_DIR/'imports.sqlite3',delete=True,expected=data.get('run_id'));removed=0
+                    else:removed=purge(CONFIG_DIR/'imports.sqlite3')
                     return self.response({'removed_bytes':removed})
                 except APIError as exc:
                     return self.response({'error':str(exc)},409 if exc.status==409 else 500)

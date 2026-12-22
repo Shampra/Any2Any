@@ -153,7 +153,7 @@ def display(doc, fallback):
 # prefill, cover geometry...) rather than user data, so importing them only
 # creates junk columns. Matching is by identifier, never by user label.
 INTERNAL_RECORD_PROPERTIES = frozenset({
-    'import_type', 'source_object', 'template_name_prefill_type',
+    'import_type', 'source_object', 'template_name_prefill_type', 'object_type', 'target_object_type',
     'unique_key', 'default_template_id', 'default_type_id', 'default_view_type',
     'size_in_bytes', 'deletion_change_id', 'internal_flags',
     'featured_relations', 'recommended_relations', 'recommended_featured_relations',
@@ -957,6 +957,7 @@ def declared_properties(type_document, vocabulary):
         if not key: continue
         identity = str(raw.get('internal_key') or key)
         meta = vocabulary.get(_normalized_key(identity)) or vocabulary.get(key.casefold()) or {}
+        identity=str(raw.get('internal_key') or meta.get('internal_key') or meta.get('key') or meta.get('id') or key)
         label = str(raw.get('name') or meta.get('name') or key)
         if (internal_record_property(identity) or internal_property(identity, vocabulary)
                 or key.casefold() in seen):
@@ -1025,7 +1026,8 @@ class Engine(ResumeSupport):
         self.report['status']=status or ('done' if not counters['error'] and not counters['partial'] and not self.widget_warnings and not self.templates.warnings else 'partial')
         self.report.update(source='anytype',source_space=self.sid,target_space=self.dest_sid)
         self.report['objects']=[{'name':r['name'],'source_id':oid,'target_id':r['target_id'],
-                                 'status':r['status'],'reason':r['reason'],
+                                 'object_type':self._source_entries.get(oid,{}).get('type','page'),
+                                 'reused':bool(r.get('reused')),'status':r['status'],'reason':r['reason'],
                                  'issues':sorted(r['issues']),'errors':r['errors']}
                                 for oid,r in self.results.items()]
         self.report['warnings']=dict(issues)
@@ -1095,7 +1097,8 @@ class Engine(ResumeSupport):
                     and item.get('layout') not in FILE_TYPES
                     and 'query_source' not in doc and doc.get('kind') != 'object_type' and not is_template(doc)):
                 pages[source_id] = target
-        if not pages and not collections:
+        chats={oid:r['target_id'] for oid,r in self.results.items() if self._source_entries.get(oid,{}).get('type')=='chat' and r.get('target_id')}
+        if not pages and not collections and not chats:
             return []
         read_widgets = getattr(self.source, 'widgets', None)
         if read_widgets is None:
@@ -1115,6 +1118,8 @@ class Engine(ResumeSupport):
                 continue
             if source_id in collections:
                 kind, target = 'collection', collections[source_id]
+            elif source_id in chats:
+                kind,target='object',chats[source_id]
             elif source_id in pages:
                 kind, target = 'object', pages[source_id]
             else:
@@ -1123,7 +1128,7 @@ class Engine(ResumeSupport):
             # when both scopes pin the same target to the shared Overview.
             widgets.setdefault((kind, target), {
                 'source_id': source_id, 'target_id': target, 'kind': kind,
-                'layout': 'link' if row.get('layout') == 'link' else 'views',
+                'layout': 'link' if source_id in chats or row.get('layout') == 'link' else 'views',
             })
         if not widgets:
             return []
@@ -1198,7 +1203,13 @@ class Engine(ResumeSupport):
                 if not target_id:break
                 targets.append(target_id)
             if len(targets)==len(restrictions):form={**form,'relation':{'targetTypes':targets}}
-            else:issues.add('Restriction de types de « '+name+' » archivée : certains types cibles ne sont pas importés')
+            else:
+                missing=[]
+                for source_type in restrictions:
+                    key=str(source_type).removeprefix('type-').removeprefix('ot-')
+                    typ=next((t for t in self.inv['types'] if key in (t['key'],t.get('id'),t['name'])),{})
+                    if not self.col_cache.get('type:'+(typ.get('key') or key)):missing.append(typ.get('name') or str(source_type))
+                issues.add('Restriction de relation non reproduite pour « '+name+' » : types sans collection cible : '+', '.join(missing))
         form=enrich_descriptor({**meta, 'name':name, 'format':fmt}, form, issues)
         key=(cid,name.casefold(),kind,form.get('type') if isinstance(form,dict) else None,source_key)
         if key in self.prop_cache: return self.prop_cache[key]
@@ -1769,6 +1780,22 @@ class Engine(ResumeSupport):
                 yield self.emit('message',message=f'! Création impossible « {obj["name"]} » : {exc}')
         from property_matching import review
         review(self,entries,docs,member_cols,metadata)
+        for source_id,source_doc in self.collection_documents.items():
+            cid=self.col_cache.get('collection:'+source_id)
+            icon=source_doc.get('icon') or {}
+            emoji=icon.get('emoji') if isinstance(icon,dict) and icon.get('format')=='emoji' else icon if isinstance(icon,str) else None
+            if cid and isinstance(icon,dict) and icon.get('format')=='image' and plan.get('files'):
+                fid=icon.get('file') or icon.get('object_id')
+                if fid:
+                    temporary=source_id not in self.results
+                    self.results.setdefault(source_id,{'issues':set()})
+                    try:emoji=str(self.add_file(source_id,str(fid),'icone-collection.png',None))
+                    except APIError as exc:self.results[source_id]['issues'].add('Icône de collection non reproduite : '+str(exc))
+                    finally:
+                        if temporary:self.widget_warnings.update(self.results.pop(source_id)['issues'])
+            if cid and emoji:
+                try:self.write_property(self.target,self.dest_sid,cid,'any','icon',emoji)
+                except APIError as exc:self.widget_warnings.add('Icône de collection non reproduite : '+str(exc))
         # Define all source type columns, including empty ones, before writing values.
         for typkey,defs in self.type_defs.items():
             defined_owners=set()
@@ -1882,7 +1909,6 @@ class Engine(ResumeSupport):
                         for v in vs:
                             if v not in label_to_key:
                                 new_key=slug(v,v)
-                                from api_clients import target_write, _segment
                                 target_write(self.target, f'/spaces/{_segment(self.dest_sid)}/collections/{_segment(primary)}/properties/{_segment(pid)}',
                                              {'set': {f'xFormat.options.{new_key}.{k}':val for k,val in (form.get('options',{}).get(new_key) or {'name':v}).items()}},method='PATCH')
                                 label_to_key[v]=new_key
@@ -2056,6 +2082,31 @@ class Engine(ResumeSupport):
                             status='error',reason=r['reason'],issues=sorted(r['issues']),errors=r['errors'])
         # Chats remain excluded from normal page/type discovery. Only this
         # explicit option creates archive pages; never call target chat APIs.
+        if plan.get('import_chats'):
+            from api_clients import paginated,item_id,item_name
+            from urllib.parse import quote
+            chats=paginated(self.source.port,f'/v2/spaces/{quote(self.sid,safe="")}/chats',self.source.key)
+            for chat in chats:
+                oid=item_id(chat)
+                if not oid:continue
+                name=item_name(chat)
+                saved=self.journal.get('create:chats',oid,{}) if self.journal else {}
+                reused=saved.get('state')=='done'
+                if reused:
+                    try:local_get(self.target.port,f'/v1/spaces/{_segment(self.dest_sid)}/objects/{_segment(saved["value"])}')
+                    except APIError as exc:
+                        if exc.status not in (404,410):raise
+                        self.journal.forget('create:chats',oid);reused=False
+                result={'name':name,'source_id':oid,'target_id':None,'reason':['Chat de l’espace source'],
+                        'issues':set(),'errors':[],'status':'error','reused':reused}
+                self.results[oid]=result;self._source_entries[oid]={'type':'chat'}
+                try:
+                    from native_chat import ensure_chat
+                    cid=self.create_once('chats',oid,lambda:ensure_chat(self.target,self.dest_sid))
+                    result['target_id']=cid;result['status']='partial'
+                    result['issues'].add('Chat recréé sans messages : titre et icône source non repris')
+                except APIError as exc:result['errors'].append(str(exc))
+                yield self.emit('object',**{**result,'issues':sorted(result['issues'])})
         for history in archives:
             oid=history['id'];name='Archive du chat · '+history['name']
             r={'name':name,'source_id':oid,'target_id':None,'reason':['Option archive des chats de l’espace source'],

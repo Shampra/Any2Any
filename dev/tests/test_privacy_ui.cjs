@@ -17,7 +17,8 @@ function harness({exists=true,busy=false,confirm=true,fail=false}={}){
 }
 (async()=>{
  let h=harness();await flush();assert.equal(h.card.box.hidden,false);assert.equal(h.card.button.disabled,false);
- assert(h.card.box.children.some(el=>el.textContent.includes('Import incomplet')));
+ assert(h.card.box.children.some(el=>el.textContent==='Chaque import effectué enregistre un journal pour permettre la reprise.'));
+ assert(h.card.box.children.some(el=>el.tag==='ul'&&el.children.length===2));
  assert.equal(h.calls.filter(([p])=>p.endsWith('/clear')).length,0,'Displaying a report never deletes data');
  h=harness({confirm:false});await flush();await h.card.button.click();assert.equal(h.calls.length,1);
  h=harness();await flush();await h.card.button.click();assert.equal(h.calls.filter(([p])=>p.endsWith('/clear')).length,1);
@@ -27,7 +28,8 @@ function harness({exists=true,busy=false,confirm=true,fail=false}={}){
  h.state.busy=false;await h.window.Any2AnyPrivacy.refresh();assert.equal(h.card.button.disabled,false);
  h=harness({exists:false});await flush();assert.equal(h.card.box.hidden,true);
  h=harness({fail:true});await flush();await h.card.button.click();assert.equal(h.card.status.textContent,'Busy');assert.equal(h.card.button.disabled,false);
- console.log('6 privacy UI scenarios passed.');
+ h=harness();const compact=h.window.Any2AnyPrivacy.append(h.root,{}, {compact:true});await flush();assert.equal(compact.box.hidden,false);assert.equal(compact.box.children.find(node=>node.tag==='section').hidden,false,'Compact cleanup must expose its action card');
+ console.log('7 privacy UI scenarios passed.');
  const elements=new Map(),posts=[];
  const get=id=>{if(!elements.has(id))elements.set(id,{value:'31009',checked:false,classList:{toggle(){}},textContent:''});return elements.get(id);};
  const popup={location:{href:'about:blank'},focus(){},close(){this.closed=true;}};

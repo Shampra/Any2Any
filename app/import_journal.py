@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import uuid
+import time
 
 from api_clients import APIError
 from private_files import private_dir, private_touch
@@ -71,6 +73,10 @@ class ImportJournal:
             self.db.execute('PRAGMA journal_mode=WAL')
             self.db.execute('PRAGMA synchronous=FULL')
             self.db.execute('CREATE TABLE IF NOT EXISTS journal (scope TEXT, kind TEXT, key TEXT, value TEXT, PRIMARY KEY(scope,kind,key))')
+            self.db.execute('CREATE TABLE IF NOT EXISTS uses (run TEXT, scope TEXT, kind TEXT, key TEXT, PRIMARY KEY(run,scope,kind,key))')
+            self.db.execute('CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, finished REAL)')
+            if not self.db.execute('SELECT 1 FROM runs LIMIT 1').fetchone():
+                self.db.execute("INSERT OR IGNORE INTO uses SELECT 'legacy',scope,kind,key FROM journal")
             self.db.commit()
             for sidecar in journal_files(path):private_touch(sidecar)
         except (sqlite3.Error,OSError) as exc:
@@ -79,6 +85,7 @@ class ImportJournal:
             raise APIError('Journal de reprise illisible ou non protégeable : aucune nouvelle copie créée.') from exc
         self.base = json.dumps([str(source_space), str(target_account)])
         self.scope = self.base
+        self.run_id=uuid.uuid4().hex;self.used=set()
 
     def bind(self, space):
         self.scope = self.base + ':' + str(space)
@@ -86,13 +93,16 @@ class ImportJournal:
     def get(self, kind, key, default=None):
         row = self.db.execute('SELECT value FROM journal WHERE scope=? AND kind=? AND key=?',
                               (self.scope, kind, str(key))).fetchone()
+        if row:self.used.add((self.scope,kind,str(key)))
         return json.loads(row[0]) if row else default
 
     def rows(self, kind):
-        return {key: json.loads(value) for key, value in self.db.execute(
-            'SELECT key,value FROM journal WHERE scope=? AND kind=?', (self.scope, kind))}
+        rows={key:json.loads(value) for key,value in self.db.execute('SELECT key,value FROM journal WHERE scope=? AND kind=?',(self.scope,kind))}
+        self.used.update((self.scope,kind,key) for key in rows)
+        return rows
 
     def put(self, kind, key, value):
+        self.used.add((self.scope,kind,str(key)))
         try:
             encoded=json.dumps(value,ensure_ascii=False)
             current=self.db.execute('SELECT value FROM journal WHERE scope=? AND kind=? AND key=?',
@@ -178,5 +188,55 @@ class ImportJournal:
             self.scope = previous
 
     def close(self):
-        self.db.close()
-        self.lock.close()
+        try:
+            if self.used:
+                with self.db:
+                    self.db.executemany('INSERT OR IGNORE INTO uses VALUES (?,?,?,?)',[(self.run_id,*row) for row in self.used])
+                    self.db.execute('INSERT OR REPLACE INTO runs VALUES (?,?)',(self.run_id,time.time()))
+        finally:
+            self.db.close();self.lock.close()
+
+
+
+def last_run(path,delete=False,expected=None):
+    path=Path(path)
+    if not path.exists():return False
+    lock=exclusive_lock(path.with_suffix('.lock'))
+    try:
+        db=sqlite3.connect(path)
+        try:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='runs'").fetchone():return False
+            row=db.execute('SELECT id FROM runs ORDER BY finished DESC LIMIT 1').fetchone()
+            if not row:return False
+            if delete:
+                if expected and row[0]!=expected:raise APIError('Le dernier import a changé : rechargez le bilan.',409)
+                with db:
+                    db.execute("DELETE FROM journal WHERE EXISTS (SELECT 1 FROM uses u WHERE u.run=? AND u.scope=journal.scope AND u.kind=journal.kind AND u.key=journal.key) AND NOT EXISTS (SELECT 1 FROM uses u WHERE u.run<>? AND u.scope=journal.scope AND u.kind=journal.kind AND u.key=journal.key)",(row[0],row[0]))
+                    db.execute('DELETE FROM uses WHERE run=?',(row[0],));db.execute('DELETE FROM runs WHERE id=?',(row[0],))
+            return row[0]
+        finally:db.close()
+    finally:lock.close()
+
+
+def source_data(path,source=None,delete=False):
+    """Inspect/remove one source space across destinations, under the import lock."""
+    path=Path(path)
+    if not path.exists():return False
+    lock=exclusive_lock(path.with_suffix('.lock'))
+    try:
+        db=sqlite3.connect(path)
+        try:
+            scopes=[]
+            for (scope,) in db.execute('SELECT DISTINCT scope FROM journal'):
+                try:base,_=json.JSONDecoder().raw_decode(scope)
+                except ValueError:continue
+                if source is None or base[0]==source:scopes.append(scope)
+            if delete:
+                with db:
+                    for scope in scopes:
+                        db.execute('DELETE FROM journal WHERE scope=?',(scope,))
+                        if db.execute("SELECT 1 FROM sqlite_master WHERE name='uses'").fetchone():db.execute('DELETE FROM uses WHERE scope=?',(scope,))
+                    if db.execute("SELECT 1 FROM sqlite_master WHERE name='runs'").fetchone():db.execute('DELETE FROM runs WHERE NOT EXISTS (SELECT 1 FROM uses WHERE uses.run=runs.id)')
+            return bool(scopes)
+        finally:db.close()
+    finally:lock.close()

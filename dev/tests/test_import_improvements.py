@@ -102,7 +102,7 @@ class FidelityTests(unittest.TestCase):
         # makes it appear as an unrelated document in the content browser.
         self.assertNotIn('any',calls[0][1]['initialProperties'])
         fields={op['path']:op['value'] for op in calls[2][1]['records'][0]['ops']}
-        self.assertEqual(fields['query']['filter']['$and'][0],{'id':{'$in':['new-a']}})
+        self.assertEqual(fields['query']['filter']['$and'][0],{'any.collections':'page'})
         self.assertTrue(any('rendu' in x for x in issues))
 
     def test_reuses_root_without_overwriting_other_tables(self):

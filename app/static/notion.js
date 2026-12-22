@@ -27,6 +27,7 @@ window.NotionSource=(()=>{
     $('notion-forget').classList.toggle('hidden',!available&&!N.connected);
   }
   function controls(){
+    window.Any2AnyImportData?.mount($('notion-import-history'),'notion',N.spaceSelected?String(N.identity?.workspace_id||N.identity?.workspace_name||''):null);
     $('notion-forget').disabled=N.busy;
     $('notion-connect').disabled=N.busy||N.connected;
     $('notion-connect').classList.toggle('confirmed',N.connected&&!N.validating);
@@ -231,7 +232,8 @@ window.NotionSource=(()=>{
         for(const message of [...(report.errors||[]),...(report.warnings||[])])paragraph(root,message);
         for(const object of report.objects||[]){const details=document.createElement('details');paragraph(details,object.name+' · '+object.status,'summary');for(const message of [...object.issues,...object.errors])paragraph(details,message);if(object.target_id){const a=paragraph(details,'Ouvrir dans Anytwo','a');a.href='any://o/'+report.target_space+'/'+object.target_id;}root.append(details);}
         downloadReport(root,report);
-        window.Any2AnyPrivacy?.append(root,report);
+        window.Any2AnyImportData?.refresh();
+        const history=document.createElement('section');root.append(history);window.Any2AnyImportData?.mount(history,'notion',String(N.identity?.workspace_id||N.identity?.workspace_name||''));
       }
       if(status.state!=='done')throw Error(status.message);
       write('notion-status','Import terminé. Consultez le bilan.');write('notion-analysis-stage','Import terminé. Consultez le bilan des adaptations.');

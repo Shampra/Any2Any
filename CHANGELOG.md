@@ -1,5 +1,21 @@
 # Changes / Modifications
 
+## 0.11.2 — 2026-12-22 — Import reports, dynamic views and scoped cleanup
+
+### English
+
+- Use dynamic collection membership for future saved collection views; preserve source filters and leave existing imports untouched.
+- Rework the Anytype report with immediate errors, typed provenance, object/category search, grouped incompatibilities and separate reused counts. Collapse the technical log.
+- Add global and source-space cleanup in Previous imports, independently for Anytype and Notion; retain shared mappings during last-import cleanup. Fix hidden buttons and inventory refresh.
+- Recreate native chats without source messages/title/icon, preserve collection icons, skip verified type metadata and disable synchronization mode.
+
+### Français
+
+- Utiliser l’appartenance dynamique pour les prochaines vues de collection ; conserver les filtres source sans modifier les imports existants.
+- Revoir le bilan Anytype : erreurs visibles, provenance typée, recherche et catégories, incompatibilités dépliables et compteur des objets déjà importés. Replier le journal technique.
+- Ajouter un nettoyage global ou par espace source dans Imports précédents, indépendant entre Anytype et Notion ; préserver les correspondances partagées du dernier import. Corriger le masquage des boutons et l’actualisation.
+- Recréer les chats natifs sans messages/titre/icône source, reprendre les icônes de collection, écarter les métadonnées techniques de type et désactiver la synchronisation.
+
 ## 0.11.1 — 2026-12-21 — Migration recovery, privacy and property matching
 
 ### English

@@ -117,3 +117,21 @@ Reports and settings offer deletion of the Anytype journal and SQLite companion 
 One dialog per collection lists Anytype and Anytwo properties (name and type) with a Reuse checkbox. Unique compatible matches are checked by default; ambiguous matches require an explicit choice. Unmatched properties appear at the end without a checkbox. Global actions reuse all unambiguous matches or create all separately. Confirmation resumes the import. One target property cannot receive two distinct source identities. Previously saved mappings are retained when resuming.
 
 Unchecking a match creates a new property with `(Anytype)` and a number if needed when the name already exists. Without a collision, the source name is retained. A new collection retains all original names, including duplicates, without this dialog. Reused property settings remain unchanged; missing select choices may be added by existing processing. Matching reuses documents already read. The import waits before defining and filling properties; some pages may already have been created. Stopping uses the normal partial-report and resume mechanism.
+
+## Report and resume updates after 0.11.1
+
+Future collection imports use dynamic collection membership instead of fixed object ID lists. Existing imports are not modified; compatible source filters remain intact.
+
+The report shows errors first, counts previously imported objects, and provides searchable/category-filtered object and incompatibility views. Collections and files share the object list. Tooltips show category, source ID and typed provenance (space, collection, type, page, view or template). The technical log collapses when the import ends.
+
+Cleanup can remove all resume mappings or data exclusive to the last completed Anytype import. A usage table retains mappings shared with other imports; older journals are protected as historical data. Cleanup preserves Anytwo documents, reports and authorization. A control also appears in configuration when the selected source and target spaces match saved resume data.
+
+The chat option creates native chat objects without source titles, icons or messages and verifies their target type. Legacy archive plans remain supported but are no longer the action of this option. Collection emoji/image icons are restored. Technical object_type and target_object_type identities are excluded while preserving homonymous custom properties. Synchronization mode is disabled. Untranslatable relation restrictions list the types without target collections.
+
+The audio_genre error occurred on another PC; the user deferred investigation unless it recurs. No live data repairs or writes were performed during this work.
+
+- Report polish: compact view buttons, explicit chevrons, expanded details by default, immediate clickable tooltips that do not toggle the row, and orange/red details. Fixed heading and scrollable list; separate fixed resume card with concise text and centered actions. Restore hidden compact cleanup controls.
+- Refresh: derive object IDs from type items because the public inventory summary has no objects array; refresh cleanup controls afterwards.
+- Chat: use /catalog/general-chat/setup and verify the native layout on the system:general-chat/v1 bundle root. General chat is unique per space; never create an object with the nonexistent chat type.
+
+- Previous imports: a frame below configuration, independent of destination. Cleanup is global per source or scoped to the source space across destinations. Anytype removes selected SQLite scopes and usage entries; Notion clears temporary in-memory reads/checkpoints without promising persistent write resumption or deleting reports. Sources are isolated; cleanup is blocked during imports. Chat widgets link to the native general chat once.
