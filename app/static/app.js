@@ -153,6 +153,7 @@ async function loadSpaces(){
 
 // Recharge les deux API, sans perdre la sélection et le paramétrage en cours.
 // Après un import, une destination qui vient d'être créée devient une entrée existante.
+function inventoryObjectIds(inv){return new Set((inv.objects||(inv.types||[]).flatMap(type=>type.items||[])).map(x=>x.id));}
 async function refreshData({afterImport=false}={}){
   if(!apiReady() || S.refreshing || S.importRunning) return;
   S.refreshing=true;
@@ -177,7 +178,7 @@ async function refreshData({afterImport=false}={}){
     await loadInventory();
     if(S.sourceSpaceId===previousSource && S.inventory){
       const inv=S.inventory;
-      const ids=new Set(inv.objects.map(x=>x.id));
+      const ids=inventoryObjectIds(inv);
       const collections=new Set(inv.collections.map(x=>x.id));
       const types=new Set(inv.types.map(x=>x.key));
       const valid=previousSelection.kind==='space'||
@@ -218,7 +219,7 @@ async function refreshData({afterImport=false}={}){
     }
     if(!afterImport)toast('Espaces, collections et éléments actualisés.');
   }catch(e){toast('Actualisation : '+e.message);}
-  finally{S.refreshing=false;refresh.disabled=false;}
+  finally{S.refreshing=false;refresh.disabled=false;updateImportButton();window.Any2AnyPrivacy?.refresh();}
 }
 
 function blankSelection(){return {kind:null,collectionId:null,typeKeys:[],ids:[]};}
@@ -348,7 +349,7 @@ function renderTarget({skipCollectionRefresh=false}={}){
   hint.textContent= S.selection.kind==='objects'
     ?'Les objets sélectionnés ayant des propriétés (ou un statut indéterminé) doivent rejoindre une collection de leur type. Les autres objets restent hors collection.'
     :'Une collection est obligatoire dès que des propriétés existent ou que leur absence ne peut être confirmée. Les types sans propriétés identifiées peuvent rester hors collection.';
-  if(!selected){$('test-btn').disabled=true;$('import-btn').disabled=true;return;}
+  if(!selected){$('test-btn').disabled=true;$('import-btn').disabled=true;updateImportButton();return;}
   const src=activeSource(),coll=chosenCollection(), types=chosenTypes();
   let name=S.selection.kind==='space'?src.name:S.selection.kind==='collection'?coll?.name:
     S.selection.kind==='types'?types.map(t=>t.name).join(', '):`${S.selection.ids.length} objet(s)`;
@@ -456,10 +457,11 @@ function plan(){
   return {mode:S.mode,source_space:src,selection:{kind:S.selection.kind,collection_id:S.selection.collectionId,
     type_keys:S.selection.typeKeys,ids:S.selection.ids},target,
     language:(window.Any2AnyI18n?.getLanguage?.()||'fr'),
-    files:$('files-option').checked,follow_links:S.selection.kind!=='space'&&$('links-option').checked,archive_chats:$('chats-option').checked};
+    files:$('files-option').checked,follow_links:S.selection.kind!=='space'&&$('links-option').checked,import_chats:$('chats-option').checked};
 }
 
 function updateImportButton(){
+  if(S.config.source_kind!=='notion')window.Any2AnyImportData?.mount($('resume-main'),'anytype',S.sourceSpaceId||null);
   $('import-btn').disabled= !apiReady() || !S.selection.kind || S.config.demo || S.mode!=='simple' || S.importRunning;
   label('actions-notice',!apiReady()?'API indisponibles : l’interface reste consultable, mais aucun test ou import n’est possible.':
     S.mode!=='simple'?'Synchronisation en cours de développement : utilisez Import simple.':
@@ -469,6 +471,8 @@ function updateImportButton(){
 function renderFinalReport(report){
   S.lastReport=report;
   const root=$('import-report');root.replaceChildren();hidden(root,false);
+  if($('report-resume'))hidden('report-resume',false);
+  if(window.Any2AnyReport){window.Any2AnyReport.render(root,report);hidden('export-report',false);return;}
   const totals=report.totals||{};
   const heading=document.createElement('h3');heading.textContent=`Bilan : ${totals.total||0} objet(s), ${totals.imported||0} complet(s), ${totals.partial||0} partiel(s), ${totals.error||0} erreur(s)`;
   root.append(heading);
@@ -532,7 +536,8 @@ async function startImport(){
   if(p.target.type_mappings.some(t=>t.collection_mode==='create'&&!t.collection_name))return toast('Indiquez le nom de chaque collection.');
   const confirmText=window.Any2AnyI18n?Any2AnyI18n.t('Importer dans Anytwo ?\n\nDes espaces, collections, propriétés et objets vont être créés ou complétés. Aucun retour arrière automatique.\n\nIl est conseillé de commencer par un espace de test.'):'';
   if(!window.confirm(window.Any2AnyI18n?.t(confirmText||'Importer dans Anytwo ?')||(confirmText||'Importer dans Anytwo ?')))return;
-  hidden('log-overlay',false);hidden('import-report',true);hidden('export-report',true);
+  if($('technical-log'))$('technical-log').open=true;
+  hidden('log-overlay',false);hidden('import-report',true);if($('report-resume'))hidden('report-resume',true);hidden('export-report',true);
   $('log-lines').replaceChildren();S.lastReport=null;
   label('log-eyebrow','IMPORT RÉEL');label('log-title','Import Anytype → Anytwo');
   label('log-status','Import en cours · arrêt et reprise disponibles.');
@@ -564,7 +569,7 @@ async function startImport(){
     else label('log-status','Import interrompu · modifications partielles possibles.');
   }catch(e){if(e.name==='AbortError')appendLog('! Connexion au journal interrompue : des écritures ont pu être réalisées.');
     else appendLog('! '+e.message);label('log-status','Import interrompu : vérifiez Anytwo avant de recommencer.');
-  }finally{await window.Any2AnyPrivacy?.refresh();S.importRunning=false;S.importJob=null;S.simulation=null;label('stop-log','Fermer');$('stop-log').disabled=false;updateImportButton();$('test-btn').disabled=false;await refreshData({afterImport:true});}
+  }finally{await window.Any2AnyPrivacy?.refresh();await window.Any2AnyImportData?.refresh();S.importRunning=false;S.importJob=null;S.simulation=null;label('stop-log','Fermer');$('stop-log').disabled=false;updateImportButton();$('test-btn').disabled=false;await refreshData({afterImport:true});}
 }
 function appendLog(message){
   const el=document.createElement('div');el.className='log-line '+(message.includes('!')?'warning':message.startsWith('→')?'info':'');
@@ -580,7 +585,7 @@ async function simulate(){
   if(!p.target.space_name)return toast('Indiquez le nom de l’espace de destination.');
   if(p.target.collection_mode==='create'&&!p.target.collection_name)return toast('Indiquez le nom de la nouvelle collection.');
   if(p.target.type_mappings.some(t=>t.collection_mode==='create'&&!t.collection_name))return toast('Indiquez un nom pour chaque nouvelle collection.');
-  hidden('log-overlay',false);hidden('import-report',true);hidden('export-report',true);$('log-lines').replaceChildren();label('log-eyebrow','SIMULATION');label('log-title','Vérification de l’import');label('log-status','Lecture des données, simulation en cours…');
+  hidden('log-overlay',false);hidden('import-report',true);if($('report-resume'))hidden('report-resume',true);hidden('export-report',true);$('log-lines').replaceChildren();label('log-eyebrow','SIMULATION');label('log-title','Vérification de l’import');label('log-status','Lecture des données, simulation en cours…');
   $('test-btn').disabled=true;
   let abort=new AbortController();S.simulation=abort;
   try{

@@ -22,10 +22,11 @@ Une **interface web locale** permet de choisir la source au démarrage, de véri
 - **Widgets Anytype** : les raccourcis vers les pages et collections importées sont repris dans l’Overview, avec leur ordre et les modes Link ou Views.
 - **Destination Anytwo** : espace existant ou nouvel espace. Pour Anytype, une collection existante peut aussi être choisie lorsque ce mode est proposé. Pour Notion, chaque source de données importée crée sa collection/supertag et ses propriétés ; les schémas ne sont pas fusionnés avec une collection existante.
 - **Import de contenu** : pages, propriétés et relations, textes mis en forme, liens, images et autres fichiers, dans la limite des capacités de conversion actuelles.
-- **Archives des chats Anytype (option)** : chats exclus par défaut ; une page d’archive par chat de l’espace source, avec auteurs, dates, réponses, réactions et pièces jointes selon l’option fichiers.
+- **Chats Anytype natifs** : recréer les chats de l’espace sans messages, titre ni icône source. Cette option ne crée plus de page d’archive.
 - **Sources en lecture seule** : aucune modification d’Anytype ou de Notion. Les fichiers Notion sont récupérés sur Internet ; leurs téléchargements ne reçoivent pas le jeton API.
 - **Simulation avant import** : bouton **Tester** pour examiner le périmètre prévu sans écrire dans Anytwo.
 - **Rapport après import** : objets importés, raisons de leur sélection, adaptations, limitations et erreurs, exportable en JSON.
+- **Imports précédents** : cadre sous la configuration pour supprimer les données locales de la source active, globalement ou par espace source. Anytype conserve un journal persistant ; Notion ne conserve ici que des lectures/checkpoints temporaires en mémoire. Les documents Anytwo, autorisations et bilans restent conservés.
 - **Interface multilingue** : français, anglais et allemand ; la langue choisie est mémorisée dans le navigateur.
 
 ## Installation et utilisation
@@ -95,6 +96,7 @@ La mémorisation Anytype est facultative : protégée par Windows et activée pa
 - Vues globales : une seule collection cible ; sources par propriété ou multiples non converties — 🔵 Anytype.
 - Bookmarks enrichis et aperçus de liens : rendu source non conservé — 🔵 Anytype · ⚫ Notion.
 - Discussions : pas de reprise comme conversations natives — 🔵 Anytype · ⚫ Notion.
+- Chats recréés sans messages, titre ni icône source — 🔵 Anytype.
 
 **Limites de l’importeur ou des API**
 

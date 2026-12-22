@@ -75,7 +75,7 @@ class ViewHTTPTests(unittest.TestCase):
             view_bodies=[json.loads(calls[i][3]) for i in view_indices if json.loads(calls[i][3])['dataset']=='views']
             self.assertEqual(len(view_bodies),2)
             saved={op['path']:op['value'] for op in view_bodies[0]['records'][0]['ops']}
-            self.assertEqual(saved['query']['filter']['$and'][0],{'id':{'$in':['new1']}})
+            self.assertEqual(saved['query']['filter']['$and'][0],{'any.collections':'coll1'})
             self.assertEqual(view_bodies[0]['records'][0]['id'],'default')
             self.assertEqual(saved['dataview'],'default')
             self.assertEqual(saved['query']['anyUi']['sort'][0]['dir'],'desc')

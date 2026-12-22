@@ -378,6 +378,7 @@ class ResumeSupport:
             self._skip.add(oid)
             self.results[oid]['issues'].update(row.get('issues', []))
             self.results[oid]['status'] = 'partial' if row.get('issues') else 'imported'
+            self.results[oid]['reused']=True
             self.report['resume']['reused'] += 1
             return
         snapshot = self.target_snapshot(oid)

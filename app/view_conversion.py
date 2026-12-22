@@ -291,7 +291,9 @@ def collection_presentation(converter, view, scope, query, settings, issues):
 
 
 def create_saved_views(api, sid, host_id, block, source_host, members, converter, issues, root_id=None, table_key='table-0'):
-    source_filter = converter.query(block, source_host, members)
+    # Collection membership is dynamic; never freeze imported object IDs.
+    is_collection=block.get("is_collection") or source_host.get("type_internal_key")=="collection" or source_host.get("type")=="collection"
+    source_filter = {"any.collections":host_id} if is_collection else converter.query(block, source_host, members)
     if block.get('is_collection') or source_host.get('type_internal_key')=='collection':
         omitted=[v for v in source_host.get('collection_items',members) if v not in converter.mapping]
         if omitted:issues.add(f'Vue limitée au périmètre importé : {len(omitted)} membre(s) source non importé(s)')

@@ -20,10 +20,11 @@
 - **Anytype widgets**: shortcuts to imported pages and collections are added to Overview in source order, using Link or Views.
 - **Anytwo destination**: choose an existing space or create one. Anytype can also use an existing collection where that mode is offered. Each imported Notion data source creates its own collection/supertag and properties; its schema is not merged into an existing collection.
 - **Content migration**: pages, properties and relations, formatted text, links, images, and other files, subject to the current converter’s capabilities.
-- **Optional Anytype chat archives**: disabled by default; one archive page per source-space chat, with authors, dates, replies, reactions and attachments according to the files option. Chats remain outside ordinary page/type imports.
+- **Native Anytype chats**: recreate space chats without source messages, titles or icons. This option no longer creates archive pages.
 - **Read-only sources**: neither Anytype nor Notion is modified. Notion files are downloaded over the Internet without sending the API token to their hosts.
 - **Pre-import simulation**: use **Test** to inspect the planned scope without writing to Anytwo.
 - **Migration report**: imported objects, why they were included, adaptations, unsupported features, and errors, with JSON export.
+- **Previous imports**: a panel below configuration clears local data for the active source, globally or by source space. Anytype has a persistent journal; Notion only keeps temporary in-memory reads/checkpoints here. Anytwo documents, authorization and reports are retained.
 - **Multilingual interface**: French, English, and German; your selection is saved in the browser.
 
 ## Getting started
@@ -83,6 +84,8 @@ Remembering Anytype authorization is optional: protected by Windows and enabled 
 - Action-button blocks — ⚫ Notion.
 - Breadcrumbs, tabs, reminders, sub-items and automations — ⚫ Notion.
 - Cover images and conditional view colours — ⚫ Notion.
+
+- Recreated Anytype chats omit source messages, titles and icons.
 
 **Different behaviour**
 

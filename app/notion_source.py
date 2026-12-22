@@ -159,7 +159,7 @@ class Notion:
         obj=self.request('/users/me')
         if obj.get('object')!='user' or not obj.get('id'):raise APIError('Identité Notion non reconnue.')
         bot=obj.get('bot') or {}
-        return {'name':obj.get('name') or 'Connexion Notion','workspace_name':bot.get('workspace_name') or 'Contenu Notion autorisé','api_version':API_VERSION,'workspace_icon':bot.get('workspace_icon')}
+        return {'name':obj.get('name') or 'Connexion Notion','workspace_name':bot.get('workspace_name') or 'Contenu Notion autorisé','api_version':API_VERSION,'workspace_icon':bot.get('workspace_icon'),'workspace_id':bot.get('workspace_id')}
 
     def page(self,value):return self.request('/pages/'+notion_id(value))
     def complete_property(self,page_id,prop):

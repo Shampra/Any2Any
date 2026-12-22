@@ -359,6 +359,8 @@ def simulate(anytype, inventory, plan):
             errors += 1
             yield f'  ! Impossible d’inspecter les liens : {exc}'
     yield f'BILAN : {len(visited)} objet(s) prévu(s), {extra} ajouté(s) par les liens, {errors} erreur(s) de lecture.'
+    if plan.get('import_chats'):
+        yield 'Chats : création de chats natifs sans messages, titre ni icône source.'
     if plan.get('archive_chats'):
         from chat_archives import histories
         archives=histories(anytype,source_space['id'])
