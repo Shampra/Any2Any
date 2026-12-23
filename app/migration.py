@@ -1627,6 +1627,27 @@ class Engine(ResumeSupport):
                 if isinstance(block.get(children), list):
                     self.resolve_file_links(block[children])
 
+    def copy_space_icon(self):
+        """Copy source-space image metadata only after a new space ID is journaled."""
+        image=self.plan['source_space'].get('icon_image')
+        if not isinstance(image,str) or not image.strip():return
+        from anytwo_backend import set_space_icon
+        try:
+            self.check();self.progress('Récupération de l’image de l’espace…')
+            content,mime=anytype_download(self.source,self.sid,image.strip())
+            mime=normalized_mime(mime)
+            if not mime.startswith('image/'):raise APIError('L’icône de l’espace n’est pas une image.')
+            name='workspace-icon'+(mimetypes.guess_extension(mime) or '.png')
+            fid=set_space_icon(self.target,self.dest_sid,name,content,mime)
+            saved=local_get(self.target.port,f'/v1/spaces/{_segment(self.dest_sid)}')
+            if saved.get('iconCid')!=f'any://f/{self.dest_sid}/{fid}':
+                raise APIError('L’icône de l’espace cible n’a pas pu être confirmée.')
+            self.report['space_icon']={'status':'imported','file_id':fid}
+        except APIError as exc:
+            if exc.status==499:raise
+            self.widget_warnings.add('Image de l’espace non reprise : '+str(exc))
+            self.report['space_icon']={'status':'unavailable','error':str(exc)}
+
     def run(self):
         from anytwo_backend import server_version
         activate(self.language)
@@ -1671,7 +1692,13 @@ class Engine(ResumeSupport):
         if archives:yield self.emit('message',message=f'{len(archives)} chat(s) à importer en archives.')
         target=plan['target']
         self._metadata_hash = fingerprint(metadata)
-        self.dest_sid = self.resume_destination(target, lambda:create_space(self.target,target['space_name']))
+        created_space=[]
+        def create_destination():
+            sid=create_space(self.target,target['space_name'])
+            created_space.append(sid)
+            return sid
+        self.dest_sid = self.resume_destination(target, create_destination)
+        if self.dest_sid in created_space:self.copy_space_icon()
         self.add_pending_repairs(entries, docs, reasons)
         if target['space_mode']=='create':
             self.report['created']['space']={'id':self.dest_sid,'name':target['space_name']}

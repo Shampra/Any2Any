@@ -225,7 +225,8 @@ class Anytype:
 
     def spaces(self):
         rows = paginated(self.port, '/v2/spaces?ids=full', self.key)
-        return sort_named([{'id': item_id(x), 'name': item_name(x)}
+        return sort_named([{'id': item_id(x), 'name': item_name(x),
+                            **({'icon_image':x['icon_image']} if isinstance(x.get('icon_image'),str) and x['icon_image'] else {})}
                            for x in rows if item_id(x) and not is_one_to_one_space(x)])
 
     def types(self, space_id):
